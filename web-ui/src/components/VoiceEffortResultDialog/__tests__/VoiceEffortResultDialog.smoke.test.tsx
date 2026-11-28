@@ -14,6 +14,7 @@ const RESULT = {
   takesWithoutBaseline: 40,
   shouting: 61,
   loud: 12,
+  whisper: 146,
   skipped: false,
 };
 
@@ -22,7 +23,7 @@ describe('VoiceEffortResultDialog', () => {
     const onClose = vi.fn();
     render(<VoiceEffortResultDialog result={RESULT} modName="Base" onClose={onClose} />);
 
-    for (const value of ['1200', '800', '3', '61', '12']) {
+    for (const value of ['1200', '800', '3', '61', '12', '146']) {
       expect(screen.getByText(value)).toBeInTheDocument();
     }
     // Failed takes get the "tried again next time" note.

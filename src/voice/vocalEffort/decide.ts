@@ -1,3 +1,4 @@
+import { deliveryMarkerOf, type DeliveryMarker } from '../deliveryMarker';
 import type { EffortZScores } from './baseline';
 
 /**
@@ -29,10 +30,26 @@ import type { EffortZScores } from './baseline';
  *
  * Without a clip there is no tag: the text alone marked 17 shouts, 26 raised
  * voices and 4 calm lines.
+ *
+ * A whisper is the other end and is decided the other way round — by the text
+ * alone. On 159 lines labelled by ear (13 whispers, 49 voices) no measure told
+ * a whisper from a quiet or hoarse voice: every whisper had few voiced frames,
+ * and so had 65 lines that were not one. An actor note saying "whisper" was a
+ * whisper to the ear in 7 lines of 54. What held was the marker in the line
+ * itself, `Stay. (whispered)` — 4 of 4. So that marker is the only thing that
+ * sets `whisper`; every other whispered line is tagged by hand.
+ *
+ * Its counterpart `Attack! (shouting)` sets `shouting` the same way, clip or no
+ * clip: of the 70 takes so marked in Fallout 4 the two gates above had already
+ * tagged 68, and the other two fell just short of the strength (1.41, 1.43).
+ *
+ * The tag is worth sending: rated blind on 9 whispered lines, a take came out
+ * whispered 4 times in 27 with no tag (the whispered reference alone does not
+ * carry it), 13 with `[whispering]` and 19 with `[whisper]`.
  */
 
-/** Inline S2 control tags, weaker to stronger. */
-export type EffortTag = 'loud' | 'shouting';
+/** Inline S2 control tags: a raised voice, a shout, a whisper. */
+export type EffortTag = 'loud' | 'shouting' | 'whisper';
 
 export type EffortSignals = {
   /** Clip against its speaker's calm baseline; omit when the clip could not be analyzed. */
@@ -67,18 +84,38 @@ const NOTE_SHOUT_RE = /\b(shout\w*|yell\w*|scream\w*|holler\w*|bellow\w*|roar\w*
 export const hasEffortCue = (signals: Pick<EffortSignals, 'sourceText' | 'scriptNote'>): boolean =>
   (signals.sourceText ?? '').includes('!') || NOTE_SHOUT_RE.test(signals.scriptNote ?? '');
 
+/** The tag a delivery marker in the line's own text sets, whatever the clip sounds like. */
+const MARKER_TAG: Record<DeliveryMarker, EffortTag> = { whisper: 'whisper', shout: 'shouting' };
+
+/**
+ * The tag the line's text states outright — `(whispered)`, `(shouting)` — or
+ * null. Such a line needs no clip and no baseline to be tagged.
+ *
+ * @example markedEffortTag('Stay. (whispered)') // 'whisper'
+ * @example markedEffortTag('Attack! (shouting)') // 'shouting'
+ */
+export const markedEffortTag = (sourceText: string | null | undefined): EffortTag | null => {
+  const marker = deliveryMarkerOf(sourceText);
+  return marker ? MARKER_TAG[marker] : null;
+};
+
 /**
  * @example
  * decideVocalEffort({ acoustic: { f0Median: 3, brightness: 2.4 }, sourceText: 'Get down!' }).tag;
  * // 'shouting'
  * decideVocalEffort({ sourceText: 'Get down!' }).tag; // null — no clip to hear
+ * decideVocalEffort({ sourceText: 'Fetch! (whispered)' }).tag; // 'whisper' — the text says so
  */
 export const decideVocalEffort = (signals: EffortSignals): EffortDecision => {
   const cued = hasEffortCue(signals);
   const { acoustic } = signals;
-  if (!acoustic) return { strength: null, cued, tag: null };
+  const strength = acoustic ? Math.min(acoustic.f0Median, acoustic.brightness) : null;
 
-  const strength = Math.min(acoustic.f0Median, acoustic.brightness);
+  // A whispered "Fetch!" is bright and carries a `!`: without this it reads as a shout.
+  const marked = markedEffortTag(signals.sourceText);
+  if (marked) return { strength, cued, tag: marked };
+  if (strength == null) return { strength, cued, tag: null };
+
   let tag: EffortTag | null = null;
   if (cued && strength >= SHOUT_STRENGTH) tag = 'shouting';
   else if (strength >= LOUD_STRENGTH) tag = 'loud';

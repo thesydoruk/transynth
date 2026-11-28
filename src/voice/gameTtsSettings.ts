@@ -9,8 +9,8 @@ export type GameTtsMatchSettings = {
   matchLoudness: boolean;
   matchTiming: boolean;
   /**
-   * Send the vocal-effort tag of a line's original take (`[shouting]`, `[loud]`)
-   * with its text. Off unless switched on: the takes of tagged lines go stale
+   * Send the vocal-effort tag of a line's original take (`[shouting]`, `[loud]`,
+   * `[whisper]`) with its text. Off unless switched on: the takes of tagged lines go stale
    * the moment it is turned on, and only mods that were analyzed have tags.
    */
   effortTags: boolean;

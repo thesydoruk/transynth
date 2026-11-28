@@ -323,3 +323,48 @@ describe('a markup style that speaks its emphasis (Disco Elysium)', () => {
     });
   });
 });
+
+describe('a delivery marker in the line', () => {
+  const prepared = (lineSource: string, translation: string) =>
+    prepareVoiceTtsText({ lineSource, translation, speakerSource: lineSource });
+
+  it('is spoken in neither field, with the parenthesis that translates it', () => {
+    expect(prepared('Stay. (whispered)', 'Залишайся. (шепіт)')).toEqual({
+      action: 'synthesize',
+      text: 'Залишайся.',
+      speakerText: 'Stay.',
+    });
+    expect(prepared('Here, boy! (shouting)', '(Крик) Сюди, хлопче!')).toEqual({
+      action: 'synthesize',
+      text: 'Сюди, хлопче!',
+      speakerText: 'Here, boy!',
+    });
+  });
+
+  it('leaves a translation that kept no marker alone', () => {
+    expect(prepared('Fetch it! (shouted)', 'Ану принеси!')).toEqual({
+      action: 'synthesize',
+      text: 'Ану принеси!',
+      speakerText: 'Fetch it!',
+    });
+  });
+
+  it('judges the line by what is left of it', () => {
+    // The words are a sound, so the marker does not make it speech.
+    expect(canSynthesizeVoiceLine('Shh. (whispered)', 'Тсс. (шепіт)')).toBe(false);
+    expect(canSynthesizeVoiceLine('Stay. (whispered)', 'Залишайся. (шепіт)')).toBe(true);
+    // Nothing but the marker's translation: no text to speak.
+    expect(prepared('Stay. (whispered)', '(шепіт)')).toEqual({
+      action: 'skip',
+      reason: 'empty_after_strip',
+    });
+  });
+
+  it('keeps a parenthesis of a line without a marker', () => {
+    expect(prepared('Wait (for me).', 'Чекай (на мене).')).toEqual({
+      action: 'synthesize',
+      text: 'Чекай (на мене).',
+      speakerText: 'Wait (for me).',
+    });
+  });
+});

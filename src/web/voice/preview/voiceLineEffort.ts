@@ -27,7 +27,7 @@ export type VoiceLineEffort = Pick<
 /** What the regenerate review and the editor menu offer: the derived tag, or a person's choice. */
 export type VoiceEffortChoice = 'auto' | EffortTagOverride;
 
-const CHOICES: readonly VoiceEffortChoice[] = ['auto', 'none', 'loud', 'shouting'];
+const CHOICES: readonly VoiceEffortChoice[] = ['auto', 'none', 'loud', 'shouting', 'whisper'];
 
 /** A choice read from a request body; null when the value is not one. */
 export const parseVoiceEffortChoice = (value: unknown): VoiceEffortChoice | null =>

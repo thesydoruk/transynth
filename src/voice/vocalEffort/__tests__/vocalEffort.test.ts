@@ -1,5 +1,5 @@
 import { buildSpeakerBaseline, effortZScores } from '../baseline';
-import { applyEffortTag, decideVocalEffort, hasEffortCue } from '../decide';
+import { applyEffortTag, decideVocalEffort, hasEffortCue, markedEffortTag } from '../decide';
 import { extractEffortFeatures, type EffortFeatures } from '../features';
 
 const SAMPLE_RATE = 44_100;
@@ -155,6 +155,44 @@ describe('decideVocalEffort', () => {
   });
 });
 
+describe('a tag the line states in its own text', () => {
+  const calm = { f0Median: 0.3, brightness: -0.2 };
+  const bright = { f0Median: 2.6, brightness: 3.1 };
+
+  it('is a whisper for "(whispered)", whatever the clip sounds like', () => {
+    expect(markedEffortTag('Stay. (whispered)')).toBe('whisper');
+    expect(decideVocalEffort({ acoustic: calm, sourceText: 'Stay. (whispered)' }).tag).toBe(
+      'whisper',
+    );
+    // A whispered "Fetch!" is bright and has a `!`: it used to read as a shout.
+    expect(decideVocalEffort({ acoustic: bright, sourceText: 'Fetch! (whispered)' })).toEqual({
+      strength: 2.6,
+      cued: true,
+      tag: 'whisper',
+    });
+  });
+
+  it('is a shout for "(shouting)" and "(shouted)", even from a calm clip', () => {
+    expect(markedEffortTag('Attack! (shouting)')).toBe('shouting');
+    expect(decideVocalEffort({ acoustic: calm, sourceText: 'Go! (shouted)' }).tag).toBe('shouting');
+  });
+
+  it('needs no clip', () => {
+    expect(decideVocalEffort({ sourceText: 'Stay. (whispered)' })).toEqual({
+      strength: null,
+      cued: false,
+      tag: 'whisper',
+    });
+  });
+
+  it('is not read out of the words of a line or out of the actor note', () => {
+    expect(markedEffortTag('He whispered something.')).toBeNull();
+    expect(
+      decideVocalEffort({ acoustic: calm, sourceText: 'Wait.', scriptNote: 'whispering' }).tag,
+    ).toBeNull();
+  });
+});
+
 describe('hasEffortCue', () => {
   it('hears a cue in the text or in the actor note', () => {
     expect(hasEffortCue({ sourceText: 'Everybody up! We got trouble!' })).toBe(true);
@@ -168,6 +206,7 @@ describe('hasEffortCue', () => {
 describe('applyEffortTag', () => {
   it('prefixes the tag and leaves untagged text alone', () => {
     expect(applyEffortTag(' Лягай! ', 'shouting')).toBe('[shouting] Лягай!');
+    expect(applyEffortTag('Залишайся.', 'whisper')).toBe('[whisper] Залишайся.');
     expect(applyEffortTag('Привіт.', null)).toBe('Привіт.');
   });
 });

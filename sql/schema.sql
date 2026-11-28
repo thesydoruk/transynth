@@ -834,7 +834,8 @@ ALTER TABLE voice_synthesis_state ADD COLUMN IF NOT EXISTS resynth_run_id INTEGE
 
 -- ── Vocal effort of original takes ────────────────────────────────────────────
 -- How hard the actor pushes in each original take, and the Fish Speech tag that
--- follows from it (`shouting`, `loud`). One row per analyzed take: the features
+-- follows from it (`shouting`, `loud`; `whisper` comes from the line's own text,
+-- or from a person). One row per analyzed take: the features
 -- are measured once, strength and tag are derived from them and from the
 -- speaker's other takes and are rewritten by every analysis run. A take with
 -- too little speech to measure keeps a row with NULL features, so it is not
@@ -855,7 +856,7 @@ CREATE TABLE IF NOT EXISTS voice_clip_effort (
 );
 
 -- What a person decided for the take: NULL leaves the derived tag in force,
--- 'none' means no tag, 'loud' / 'shouting' set one. Analysis never writes it.
+-- 'none' means no tag, 'loud' / 'shouting' / 'whisper' set one. Analysis never writes it.
 ALTER TABLE voice_clip_effort ADD COLUMN IF NOT EXISTS tag_override TEXT;
 -- A choice made for a take never analyzed creates its row with nothing measured;
 -- NULL `analyzed_at` tells analysis the take still has to be measured.

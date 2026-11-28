@@ -1,5 +1,5 @@
 import { buildSpeakerBaseline, effortZScores, type SpeakerBaseline } from './baseline';
-import { decideVocalEffort, hasEffortCue, type EffortDecision } from './decide';
+import { decideVocalEffort, hasEffortCue, markedEffortTag, type EffortDecision } from './decide';
 import type { EffortFeatures } from './features';
 
 /**
@@ -67,8 +67,9 @@ export const buildSpeakerBaselines = (
 
 /**
  * The decision for every clip that can have one: a measured clip of a line
- * with words, said by a speaker with a baseline. The rest are absent, which
- * reads as "no tag".
+ * with words, said by a speaker with a baseline — or a line whose own text
+ * states its tag (`(whispered)`), which needs neither. The rest are absent,
+ * which reads as "no tag". A decision without a strength is one of the latter.
  *
  * @example
  * planVocalEffort(clips).get('fallout4.esm/RaiderMale01:021B2A:1')?.tag; // 'shouting'
@@ -77,15 +78,13 @@ export const planVocalEffort = (clips: readonly EffortClip[]): Map<string, Effor
   const baselines = buildSpeakerBaselines(clips);
   const decisions = new Map<string, EffortDecision>();
   for (const clip of clips) {
+    if (!clip.speakable) continue;
     const baseline = baselines.get(clip.speakerKey);
-    if (!baseline || !clip.features || !clip.speakable) continue;
+    const acoustic = baseline && clip.features ? effortZScores(clip.features, baseline) : null;
+    if (!acoustic && !markedEffortTag(clip.sourceText)) continue;
     decisions.set(
       clip.key,
-      decideVocalEffort({
-        acoustic: effortZScores(clip.features, baseline),
-        sourceText: clip.sourceText,
-        scriptNote: clip.actorNote,
-      }),
+      decideVocalEffort({ acoustic, sourceText: clip.sourceText, scriptNote: clip.actorNote }),
     );
   }
   return decisions;

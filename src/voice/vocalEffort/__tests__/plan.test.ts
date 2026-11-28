@@ -71,4 +71,21 @@ describe('planVocalEffort', () => {
     ]);
     expect(decisions.has('quiet')).toBe(false);
   });
+
+  it('tags a line that states its tag without a baseline or a measurement', () => {
+    const decisions = planVocalEffort([
+      ...calmLines('RaiderMale01'),
+      clip('stay', { speakerKey: 'Stranger', features: null, sourceText: 'Stay. (whispered)' }),
+      clip('attack', { speakerKey: 'Stranger', sourceText: 'Attack! (shouting)' }),
+      clip('fetch', { features: pushed, sourceText: 'Fetch! (whispered)' }),
+      clip('shh', { speakerKey: 'Stranger', speakable: false, sourceText: 'Shh. (whispered)' }),
+    ]);
+    expect(decisions.get('stay')).toEqual({ strength: null, cued: false, tag: 'whisper' });
+    expect(decisions.get('attack')).toEqual({ strength: null, cued: true, tag: 'shouting' });
+    // Measured and pushed, and still a whisper: the text says so.
+    expect(decisions.get('fetch')?.tag).toBe('whisper');
+    expect(decisions.get('fetch')?.strength).toBeGreaterThan(2);
+    // Nothing to say, nothing to tag.
+    expect(decisions.has('shh')).toBe(false);
+  });
 });

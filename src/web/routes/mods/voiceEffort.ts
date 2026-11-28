@@ -6,7 +6,7 @@ import { parseVoiceEffortChoice, setVoiceLineEffortChoice } from '../../voice/pr
 
 export const registerVoiceEffortRoutes = async (app: FastifyInstance, db: Tx) => {
   // PUT /api/mods/:id/voice/effort-override — a person's effort tag for one take.
-  // `choice` is 'auto' (the analysis decides), 'none', 'loud' or 'shouting'.
+  // `choice` is 'auto' (the analysis decides), 'none', 'loud', 'shouting' or 'whisper'.
   app.put<{
     Params: { id: string };
     Body: {
@@ -35,7 +35,9 @@ export const registerVoiceEffortRoutes = async (app: FastifyInstance, db: Tx) =>
       return reply.code(400).send({ error: 'Invalid variant' });
     }
     if (!choice) {
-      return reply.code(400).send({ error: 'choice must be auto, none, loud or shouting' });
+      return reply
+        .code(400)
+        .send({ error: 'choice must be auto, none, loud, shouting or whisper' });
     }
 
     const result = await setVoiceLineEffortChoice(

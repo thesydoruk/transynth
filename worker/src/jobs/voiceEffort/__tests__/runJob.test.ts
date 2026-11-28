@@ -20,6 +20,7 @@ const RESULT: AnalyzeVocalEffortResult = {
   takesWithoutBaseline: 2,
   shouting: 2,
   loud: 1,
+  whisper: 0,
   skipped: false,
 };
 

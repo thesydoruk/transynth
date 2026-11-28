@@ -30,9 +30,10 @@ describe('voice line effort', () => {
     });
   });
 
-  it('reads only the four choices from a request', () => {
+  it('reads only the five choices from a request', () => {
     expect(parseVoiceEffortChoice('auto')).toBe('auto');
     expect(parseVoiceEffortChoice('shouting')).toBe('shouting');
+    expect(parseVoiceEffortChoice('whisper')).toBe('whisper');
     expect(parseVoiceEffortChoice('screaming')).toBeNull();
     expect(parseVoiceEffortChoice(undefined)).toBeNull();
   });
@@ -42,5 +43,6 @@ describe('voice line effort', () => {
     expect(effortTagOfChoice('auto', 'loud')).toBe('loud');
     expect(effortTagOfChoice('none', 'loud')).toBeNull();
     expect(effortTagOfChoice('shouting', null)).toBe('shouting');
+    expect(effortTagOfChoice('whisper', 'shouting')).toBe('whisper');
   });
 });
