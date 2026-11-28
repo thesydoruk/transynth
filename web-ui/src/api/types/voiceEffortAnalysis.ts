@@ -18,6 +18,8 @@ export type VoiceEffortResult = {
   takesWithoutBaseline: number;
   shouting: number;
   loud: number;
+  /** Lines whose own text says they are whispered; absent from a server that predates the tag. */
+  whisper?: number;
   skipped: boolean;
   reason?: string;
   /** Stopped before every take was measured; no line was tagged in this run. */

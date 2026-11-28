@@ -12,6 +12,7 @@ export const VOICE_EFFORT_CHOICES: readonly VoiceEffortChoice[] = [
   'auto',
   'shouting',
   'loud',
+  'whisper',
   'none',
 ];
 

@@ -24,6 +24,11 @@
   background: hsl(38 55% 24% / 0.5);
 }
 
+.whisper {
+  color: hsl(205 80% 74%);
+  background: hsl(205 45% 26% / 0.5);
+}
+
 /* A tag a person took away: visible, since the analysis would have set one. */
 .removed {
   color: var(--text-muted);

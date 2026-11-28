@@ -27,7 +27,7 @@ describe('PUT /api/mods/:id/voice/effort-override', () => {
       'a choice',
       1,
       { ...body, choice: 'screaming' },
-      'choice must be auto, none, loud or shouting',
+      'choice must be auto, none, loud, shouting or whisper',
     ],
   ])('answers 400 without %s', async (_what, modId, payload, error) => {
     const res = await app().inject({ method: 'PUT', url: url(modId), payload });

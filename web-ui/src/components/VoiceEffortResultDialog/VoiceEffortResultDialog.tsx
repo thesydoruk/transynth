@@ -44,6 +44,7 @@ export const VoiceEffortResultDialog = ({
     ],
     [t('modEditor.voiceEffortResult.shouting'), String(result.shouting)],
     [t('modEditor.voiceEffortResult.loud'), String(result.loud)],
+    [t('modEditor.voiceEffortResult.whisper'), String(result.whisper ?? 0)],
   ];
 
   return (

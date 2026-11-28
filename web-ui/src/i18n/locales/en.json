@@ -366,6 +366,7 @@
       "smallVoicesHint": "A voice is judged against its own calm lines and needs 30 of them; the lines of smaller voices get no tag.",
       "shouting": "Lines tagged shouting",
       "loud": "Lines tagged loud",
+      "whisper": "Lines tagged whisper",
       "failedHint": "Takes that could not be decoded are tried again the next time the mod is analyzed.",
       "next": "The tags take effect only for a game with \"Shout where the original shouts\" on in Settings → Voice."
     },
@@ -707,12 +708,14 @@
       "tag": {
         "shouting": "shouting",
         "loud": "loud",
+        "whisper": "whisper",
         "none": "no tag"
       },
       "choice": {
         "auto": "Auto ({{tag}})",
         "shouting": "Shouting",
         "loud": "Loud",
+        "whisper": "Whisper",
         "none": "No tag"
       },
       "menuLabel": "Effort tag",
@@ -1377,7 +1380,7 @@
       "matchTiming": "Match timing to the reference",
       "matchTimingDesc": "xtts-engine fits the take to the duration of the first speaker clip (stretch speech only, never more than ~15% faster than the actor). Turn off if lines feel rushed or padded.",
       "effortTags": "Shout where the original shouts",
-      "effortTagsDesc": "Lines whose original take is shouted or spoken in a raised voice are sent to TTS with a [shouting] or [loud] tag. Only mods analyzed from the Mods page (voice menu → Analyze vocal effort) have tags. Turning this on makes the takes of tagged lines stale; the rest are untouched.",
+      "effortTagsDesc": "Lines whose original take is shouted or spoken in a raised voice are sent to TTS with a [shouting] or [loud] tag, and lines marked as whispered with [whisper]. Only mods analyzed from the Mods page (voice menu → Analyze vocal effort) have tags. Turning this on makes the takes of tagged lines stale; the rest are untouched.",
       "effortTagsSummary": "Analyzed mods: {{mods}} · lines with a tag: {{tagged}} · already voiced: {{synthesized}}",
       "effortTagsNotAnalyzable": "This game's mods cannot be analyzed for vocal effort, so the switch changes nothing.",
       "effortTagsConfirmTitle": "Shout where the original shouts?",

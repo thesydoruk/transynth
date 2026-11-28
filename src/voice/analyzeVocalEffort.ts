@@ -56,6 +56,8 @@ export type AnalyzeVocalEffortResult = {
   takesWithoutBaseline: number;
   shouting: number;
   loud: number;
+  /** Lines whose own text says they are whispered (`(whispered)`); no clip decides this. */
+  whisper: number;
   skipped: boolean;
   reason?: string;
   /** Stopped before every take was measured; nothing was planned. */
@@ -111,6 +113,7 @@ export const analyzeModVocalEffort = async (
     takesWithoutBaseline: 0,
     shouting: 0,
     loud: 0,
+    whisper: 0,
     skipped: false,
   };
   const skip = (reason: string): AnalyzeVocalEffortResult => ({ ...result, skipped: true, reason });
@@ -215,6 +218,7 @@ export const analyzeModVocalEffort = async (
     const decision = decisions.get(clip.key);
     if (decision?.tag === 'shouting') result.shouting += 1;
     if (decision?.tag === 'loud') result.loud += 1;
+    if (decision?.tag === 'whisper') result.whisper += 1;
     return {
       speakerKey: clip.speakerKey,
       lineKey: entry.lineKey,
@@ -231,7 +235,8 @@ export const analyzeModVocalEffort = async (
   // fiftieth of its lines, so the result counts lines as well as speakers.
   const baselines = buildSpeakerBaselines(clips);
   result.spokenTakes = clips.filter((clip) => clip.speakable).length;
-  result.judgedTakes = decisions.size;
+  // A line tagged by a marker in its text has a decision and may have no strength.
+  result.judgedTakes = [...decisions.values()].filter((d) => d.strength != null).length;
   result.speakers = new Set(clips.map((clip) => clip.speakerKey)).size;
   result.speakersWithBaseline = baselines.size;
   result.takesWithoutBaseline = clips.filter((clip) => !baselines.has(clip.speakerKey)).length;

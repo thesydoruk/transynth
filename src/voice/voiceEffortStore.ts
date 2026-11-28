@@ -25,7 +25,7 @@ export type ClipEffortRow = {
 /** Rows per statement; keeps the parameter arrays small for a base game. */
 const SAVE_CHUNK = 5000;
 
-const TAGS: readonly EffortTag[] = ['loud', 'shouting'];
+const TAGS: readonly EffortTag[] = ['loud', 'shouting', 'whisper'];
 const asTag = (value: string | null): EffortTag | null =>
   TAGS.includes(value as EffortTag) ? (value as EffortTag) : null;
 
@@ -157,7 +157,7 @@ export const loadVoiceEffortTags = async (
   return tags;
 };
 
-const OVERRIDES: readonly EffortTagOverride[] = ['none', 'loud', 'shouting'];
+const OVERRIDES: readonly EffortTagOverride[] = ['none', 'loud', 'shouting', 'whisper'];
 const asOverride = (value: string | null): EffortTagOverride | null =>
   OVERRIDES.includes(value as EffortTagOverride) ? (value as EffortTagOverride) : null;
 

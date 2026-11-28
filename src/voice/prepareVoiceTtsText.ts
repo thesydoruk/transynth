@@ -39,8 +39,14 @@
  * Parentheses (...) count as non-speech only when the entire line matches.
  * Mid-line parens are left untouched. Vanilla FO4: animals use (Bark!), (Growl);
  * human grunts use *Sigh*, *gasp*.
+ *
+ * The one exception is a delivery marker — `Stay. (whispered)`,
+ * `Attack! (shouting)`. It names how the line is said, so it goes from both
+ * fields, and the parenthesis standing for it in the translation with it
+ * (`deliveryMarker.ts`).
  */
 
+import { stripDeliveryMarker, translationWithoutDeliveryMarker } from './deliveryMarker';
 import { isPhoneticVocalizationLine, isWordlessSpokenLine } from './phoneticVocalization';
 import type { EffortTag } from './vocalEffort/decide';
 
@@ -132,16 +138,22 @@ export const BETHESDA_VOICE_MARKUP: VoiceTtsMarkupStyle = {
  *          → 'Yeah, just take your time...'
  * @example stripVoiceNonSpeechBlocks('[Сарказм] Ну звісно.') → 'Ну звісно.'
  * @example stripVoiceNonSpeechBlocks('*Gasping* *Coughing*') → ''
+ * @example stripVoiceNonSpeechBlocks('Stay. (whispered)') → 'Stay.'
  */
 export const stripVoiceNonSpeechBlocks = (
   text: string,
   markup: VoiceTtsMarkupStyle = BETHESDA_VOICE_MARKUP,
 ): string =>
-  markup
-    .stripEmphasis(markup.restoreCensoredSpeech(text))
-    .replace(BRACKET_BLOCK_RE, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  stripDeliveryMarker(
+    markup.stripEmphasis(markup.restoreCensoredSpeech(text)).replace(BRACKET_BLOCK_RE, ' '),
+  );
+
+/**
+ * The translation as the rules below read it: trimmed, and without the
+ * parenthesis that stands for the source line's delivery marker.
+ */
+const spokenTarget = (lineSource: string | null | undefined, translation: string): string =>
+  normalizeLine(translationWithoutDeliveryMarker(lineSource, normalizeLine(translation)));
 
 /**
  * True when the INFO record is a companion interject engine stub.
@@ -229,7 +241,7 @@ const detectVoiceTtsSkipReason = (
   if (isInterjectStubEdid(edid)) return 'interject_stub';
 
   const source = normalizeLine(lineSource);
-  const target = normalizeLine(translation);
+  const target = spokenTarget(lineSource, translation);
   if (isFullNonSpeechMarkerLine(source, markup) || isFullNonSpeechMarkerLine(target, markup)) {
     return 'non_speech_marker';
   }
@@ -256,7 +268,7 @@ export const resolveVoiceLineSkipReason = (
 ): VoiceTtsSkipReason | null => {
   const detected = detectVoiceTtsSkipReason(lineSource, translation, edid, markup);
   if (detected) return detected;
-  const target = normalizeLine(translation);
+  const target = spokenTarget(lineSource, translation);
   if (target && !stripVoiceNonSpeechBlocks(target, markup)) return 'empty_after_strip';
   return null;
 };
@@ -276,7 +288,7 @@ export const canSynthesizeVoiceLine = (
   markup: VoiceTtsMarkupStyle = BETHESDA_VOICE_MARKUP,
 ): boolean =>
   !resolveVoiceLineSkipReason(lineSource, translation, edid, markup) &&
-  stripVoiceNonSpeechBlocks(translation, markup).length > 0;
+  stripVoiceNonSpeechBlocks(spokenTarget(lineSource, translation), markup).length > 0;
 
 /**
  * Build the TTS payload for one voiced line.
@@ -324,7 +336,7 @@ export const prepareVoiceTtsText = (input: {
   );
   if (skipReason) return { action: 'skip', reason: skipReason };
 
-  const text = stripVoiceNonSpeechBlocks(input.translation, markup);
+  const text = stripVoiceNonSpeechBlocks(spokenTarget(input.lineSource, input.translation), markup);
   if (!text) return { action: 'skip', reason: 'empty_after_strip' };
 
   const speakerRaw = normalizeLine(input.speakerSource) || normalizeLine(input.lineSource);

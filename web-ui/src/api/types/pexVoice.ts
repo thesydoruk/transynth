@@ -74,7 +74,7 @@ export type VoiceLinePreview = {
   effortStrength: number | null;
 };
 
-export type VoiceEffortTag = 'shouting' | 'loud';
+export type VoiceEffortTag = 'shouting' | 'loud' | 'whisper';
 export type VoiceEffortOverride = VoiceEffortTag | 'none';
 /** A tag choice for a line: 'auto' leaves it to the analysis. */
 export type VoiceEffortChoice = 'auto' | VoiceEffortOverride;

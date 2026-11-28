@@ -48,7 +48,7 @@ try {
         `${result.judgedTakes} of ${result.spokenTakes} lines with words judged; ` +
         `${result.speakers - result.speakersWithBaseline} of ${result.speakers} speakers have no baseline ` +
         `(${result.takesWithoutBaseline} takes); ` +
-        `${result.shouting} shouting, ${result.loud} loud`,
+        `${result.shouting} shouting, ${result.loud} loud, ${result.whisper} whisper`,
     );
   }
 } finally {

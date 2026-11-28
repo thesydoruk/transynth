@@ -105,7 +105,7 @@ export const registerVoiceRegenerateRoutes = async (app: FastifyInstance, db: Tx
       speakerKey?: string;
       originPlugin?: string;
       params?: VoiceRegenerateParams;
-      /** 'auto' | 'none' | 'loud' | 'shouting'; left out, the line's tag in force is used. */
+      /** 'auto' | 'none' | 'loud' | 'shouting' | 'whisper'; left out, the line's tag in force is used. */
       effortChoice?: string;
     };
   }>('/api/mods/:id/voice/regenerate/:sessionId/preview', async (req, reply) => {
