@@ -29,7 +29,11 @@ import { voiceTakeSource, type VoiceTakeSource } from './referenceVoiceTakeHooks
 import { FUZ_TAKES, type BuiltVoiceTake, type VoiceTakeFormat } from './takeFormat';
 import { loadTakeSpeakerSexResolver } from './takeSpeakerSex';
 import type { EffortTag } from './vocalEffort';
-import { loadActiveVoiceEffortTags, lookupVoiceEffortTag } from './voiceEffortTags';
+import {
+  loadActiveVoiceEffortTags,
+  lookupVoiceEffortTag,
+  soundTagsSwitchedOn,
+} from './voiceEffortTags';
 import { voiceTtsPayloadVersionFromPrepared, voiceTtsRequestText } from './voiceTtsPayloadVersion';
 import { resolveTtsBaseUrl, resolveTtsLanguage, type TtsReferenceMode } from './voiceToolPaths';
 import { loadVoiceProjectSettings } from './voiceProjectSettings';
@@ -149,6 +153,7 @@ export const synthesizeModVoiceLineBuffers = async (
     speakerSource: referenceSource,
     edid: row.edid,
     effortTag,
+    soundTags: await soundTagsSwitchedOn(db, game),
   });
   if (prepared.action === 'skip') {
     return {

@@ -41,6 +41,7 @@ export const GameTtsSettingsList = () => {
           <GameTtsMatchToggles
             gameId={game.id}
             vocalEffort={game.vocalEffort === true}
+            soundTags={game.soundTags === true}
             value={gameTtsMatchFor(map, game.id)}
             disabled={isPending}
             onChange={(patch) => patchGame(game.id, patch)}

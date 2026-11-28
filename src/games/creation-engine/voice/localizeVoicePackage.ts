@@ -24,7 +24,11 @@ import {
   loadVoiceSynthesisVersionMap,
   lookupVoiceSynthesisVersion,
 } from '../../../voice/voiceSynthesisState';
-import { loadActiveVoiceEffortTags, lookupVoiceEffortTag } from '../../../voice/voiceEffortTags';
+import {
+  loadActiveVoiceEffortTags,
+  lookupVoiceEffortTag,
+  soundTagsSwitchedOn,
+} from '../../../voice/voiceEffortTags';
 import { voiceTtsPayloadVersionFromPrepared } from '../../../voice/voiceTtsPayloadVersion';
 import {
   loadVoiceResynthContext,
@@ -96,6 +100,7 @@ export const localizeVoicePackage = async (
     ? await loadVoiceResynthContext(db, modId, tgtLang, options.resynth)
     : undefined;
   const effortTags = await loadActiveVoiceEffortTags(db, modId, options.game);
+  const soundTags = await soundTagsSwitchedOn(db, options.game);
 
   if (work.items.length === 0) {
     log.info(`No voice lines to synthesize under ${prefix}${resolveVoiceRootRel(pluginRel)}`);
@@ -141,6 +146,7 @@ export const localizeVoicePackage = async (
         entry.variant,
         entry.originPlugin,
       ),
+      soundTags,
     });
     if (prepared.action === 'skip') {
       skipped.push(`${prefix}${entry.relPath} (${voiceTtsSkipMessage(prepared.reason)})`);

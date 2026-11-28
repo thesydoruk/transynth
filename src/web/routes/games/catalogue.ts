@@ -49,6 +49,8 @@ export interface GameInfo {
    * effort analysis needs to find each speaker's calm baseline.
    */
   vocalEffort: boolean;
+  /** True when the game's voice adapter can send S2 sound tags for the sounds a line's text marks. */
+  soundTags: boolean;
 }
 
 const gameInfo = (id: string): GameInfo => {
@@ -67,6 +69,7 @@ const gameInfo = (id: string): GameInfo => {
     editor: plugin.editor,
     media: plugin.media != null,
     vocalEffort: plugin.voice?.loadLineDirections != null,
+    soundTags: plugin.voice?.soundTags === true,
   };
 };
 

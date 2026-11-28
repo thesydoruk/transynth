@@ -20,7 +20,11 @@ import {
   loadVoiceSynthesisVersionMap,
   lookupVoiceSynthesisVersion,
 } from '../../../voice/voiceSynthesisState';
-import { loadActiveVoiceEffortTags, lookupVoiceEffortTag } from '../../../voice/voiceEffortTags';
+import {
+  loadActiveVoiceEffortTags,
+  lookupVoiceEffortTag,
+  soundTagsSwitchedOn,
+} from '../../../voice/voiceEffortTags';
 import { voiceTtsPayloadVersionFromPrepared } from '../../../voice/voiceTtsPayloadVersion';
 import { loadVoiceResynthContext, voiceTakeNeedsWork } from '../../../voice/voiceResynth';
 import { loadVoiceWorkList } from '../../../voice/voiceWorkList';
@@ -40,6 +44,7 @@ export const countCreationEngineVoiceWork = async (
   const forceAll = scope === 'all';
   const speakerFilter = request.speakerKey?.trim() || '';
   const effortTags = await loadActiveVoiceEffortTags(db, modId, request.game);
+  const soundTags = await soundTagsSwitchedOn(db, request.game);
   let total = 0;
 
   for (const pkg of packages) {
@@ -75,6 +80,7 @@ export const countCreationEngineVoiceWork = async (
           entry.variant,
           entry.originPlugin,
         ),
+        soundTags,
       });
       if (prepared.action !== 'synthesize') continue;
 

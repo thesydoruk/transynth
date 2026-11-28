@@ -14,6 +14,11 @@ export type ReuseVoiceLineKey = {
    * A take made with one tag is not a take of the same line under another.
    */
   effortTag?: EffortTag | null;
+  /**
+   * The line's game has sound tags switched on, so its stamp is that of the
+   * text with them. Donor and dest are of one game: it never tells lines apart.
+   */
+  soundTags?: boolean;
 };
 
 export type ReuseVoiceDestLine = ReuseVoiceLineKey & {

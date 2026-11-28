@@ -303,6 +303,13 @@ export type GameVoiceAdapter = {
   loadLineDirections?(pluginPath: string): Map<string, VoiceLineDirection>;
 
   /**
+   * The adapter sends an S2 sound tag where a line's text marks a sound
+   * (`voice/soundTags.ts`) once the game has them switched on. Games that leave
+   * this out are offered no such switch.
+   */
+  soundTags?: true;
+
+  /**
    * Re-derive an imported mod's take index from the pack on disk: which files
    * are takes at all, who speaks them, and which line each one carries.
    *

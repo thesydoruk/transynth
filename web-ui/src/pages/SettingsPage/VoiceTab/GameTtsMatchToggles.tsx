@@ -17,6 +17,8 @@ type GameTtsMatchTogglesProps = {
   gameId: string;
   /** Whether the game's mods can be analyzed for vocal effort (from the game catalogue). */
   vocalEffort: boolean;
+  /** Whether the game's dub can carry sound tags; without it the switch is not offered. */
+  soundTags: boolean;
   value: GameTtsMatchSettings;
   disabled?: boolean;
   onChange: (patch: Partial<GameTtsMatchSettings>) => void;
@@ -26,6 +28,7 @@ type GameTtsMatchTogglesProps = {
 export const GameTtsMatchToggles = ({
   gameId,
   vocalEffort,
+  soundTags,
   value,
   disabled,
   onChange,
@@ -61,9 +64,11 @@ export const GameTtsMatchToggles = ({
     return summary.data ? effortTagsHint(t, summary.data) : null;
   };
 
+  const toggles = GAME_TTS_MATCH_TOGGLES.filter(({ field }) => field !== 'soundTags' || soundTags);
+
   return (
     <div className={controlS.settingsList}>
-      {GAME_TTS_MATCH_TOGGLES.map(({ field, labelKey, descKey }) => {
+      {toggles.map(({ field, labelKey, descKey }) => {
         const note = field === 'effortTags' ? effortNote() : null;
         return (
           <div key={field} className={controlS.settingRow}>

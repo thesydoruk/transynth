@@ -188,6 +188,7 @@ const reuseSynthesizedVoiceUnsafe = async (
         sourceText: line.sourceText,
         translation: line.translation,
         effortTag: line.effortTag,
+        soundTags: line.soundTags,
         sourceAbsPath: line.sourceAbsPath,
         sourceRelPath: line.sourceRelPath,
         localizedAbsPath,

@@ -63,4 +63,6 @@ export type GameInfo = {
   media?: boolean;
   /** True when the game's plugin reads how lines are delivered, so its mods can be analyzed for vocal effort. */
   vocalEffort?: boolean;
+  /** True when the game's dub can carry S2 sound tags for the sounds a line's text marks. */
+  soundTags?: boolean;
 };
