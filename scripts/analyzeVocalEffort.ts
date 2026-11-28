@@ -31,7 +31,8 @@ if (!Number.isInteger(modId) || modId <= 0) {
   console.error('Usage: npm run voice:analyze-effort -- --mod=ID [--workers=N] [--force]');
   process.exit(1);
 }
-const workers = Math.max(1, Number(arg('workers') ?? 4) || 4);
+const workersArg = Number(arg('workers'));
+const workers = Number.isInteger(workersArg) && workersArg >= 1 ? workersArg : undefined;
 
 const db = openDb();
 try {

@@ -139,8 +139,10 @@ It works in three steps.
    every original take once and measures how hard the actor pushes — pitch and
    brightness, against the same speaker's calm lines (greetings, idles, scenes
    without `!`). It can be stopped and continues where it stopped; a base game
-   takes a while the first time. Synthesis for the mod cannot start while it
-   runs, and the other way round.
+   takes a while the first time. `VOICE_EFFORT_WORKERS` in `.env` is the number
+   of threads that decode and measure (default 1; each is a busy core plus
+   ffmpeg, and analyses running at once share them). Synthesis for the mod
+   cannot start while it runs, and the other way round.
 2. **Look at the result.** In Voice mode each line shows its tag next to the
    similarity score, and a filter lists the tagged lines. A line is `shouting`
    when its original take sounds pushed and the line says so itself — a `!` in
