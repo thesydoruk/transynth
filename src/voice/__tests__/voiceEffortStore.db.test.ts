@@ -64,7 +64,7 @@ describe('voice_clip_effort', () => {
     expect((await loadActiveVoiceEffortTags(db(), modId, 'fo4')).size).toBe(0);
 
     await setProjectSetting(db(), 'voice.game_tts', {
-      fo4: { matchLoudness: true, matchTiming: true, effortTags: true },
+      fo4: { matchLoudness: true, matchTiming: true, effortTags: true, soundTags: false },
     });
     const tags = await loadActiveVoiceEffortTags(db(), modId, 'fo4');
     expect(lookupVoiceEffortTag(tags, 'RaiderMale01', '021b2a', 1, 'Fallout4.esm')).toBe(

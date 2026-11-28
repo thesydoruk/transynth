@@ -17,6 +17,7 @@ tools. See [THIRD_PARTY.md](../THIRD_PARTY.md).
 - [Dialogs playback](#dialogs-playback)
 - [Running synthesis](#running-synthesis)
 - [Shouted lines](#shouted-lines)
+- [Sounds inside a line](#sounds-inside-a-line)
 - [Disco: what gets spoken](#disco-what-gets-spoken)
 - [Disco: which line a take belongs to](#disco-which-line-a-take-belongs-to)
 - [The Witcher 3: voice](#the-witcher-3-voice)
@@ -160,6 +161,35 @@ compared by ear; keeping it stores that tag for the line.
 
 The tag is only sent to TTS. The spoken text, the lip animation and the take's
 timing never see it.
+
+---
+
+## Sounds inside a line
+
+Creation Engine writers mark a sound between asterisks: `*sigh* Fine.`,
+`So that's the treasure. *laughs*`. The block is never read aloud, so the dub
+used to lose a sound the original take has. With **Sigh and laugh where the
+text says so** on (Settings → Voice → the game), such a line goes to TTS with a
+tag where the translation's own block stands:
+
+| The source says                               | Tag                 |
+| --------------------------------------------- | ------------------- |
+| `*sigh*`, `*heavy sigh*`                      | `[sigh]`            |
+| `*chuckle*`, `*chuckles*`                     | `[chuckle]`         |
+| `*laughs*`, `*giggles*`, `*nervous laughter*` | `[laughing]`        |
+| `*ahem*`, `*clears throat*`, one `*cough*`    | `[clearing throat]` |
+| `*coughing*`, `*cough cough*`                 | `[coughing]`        |
+| `*gasp*`, `*deep breath*`, `*inhales*`        | `[inhale]`          |
+
+Rated blind on Fallout 4 lines, a take without a tag had the sound 2 times in
+63; with a tag, nearly always for a sigh, a chuckle, a cough and a breath, and
+in half the takes for laughter. No take read a tag aloud.
+
+A line gets a tag only when it marks exactly one such sound and the translation
+has as many `*…*` blocks as the source — that is how the translated block is
+found. A line that is nothing but the marker is still skipped. The switch is
+off until you turn it on; turning it on or off makes the takes of those lines
+stale, and the next **Missing only** job makes them again.
 
 ---
 

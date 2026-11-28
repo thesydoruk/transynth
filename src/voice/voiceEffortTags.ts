@@ -26,6 +26,15 @@ export const effortTagsSwitchedOn = async (
   return gameTtsMatchFor(settings['voice.game_tts'], game).effortTags;
 };
 
+/** Whether the game has sound tags (`soundTags.ts`) switched on in Settings → Voice. */
+export const soundTagsSwitchedOn = async (
+  db: Tx,
+  game: string | null | undefined,
+): Promise<boolean> => {
+  const settings = await getAllProjectSettings(db);
+  return gameTtsMatchFor(settings['voice.game_tts'], game).soundTags;
+};
+
 /** Tags of the mod's takes; empty when the game has effort tags switched off. */
 export const loadActiveVoiceEffortTags = async (
   db: Tx,

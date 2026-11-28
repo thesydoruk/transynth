@@ -1381,6 +1381,8 @@
       "matchTimingDesc": "xtts-engine fits the take to the duration of the first speaker clip (stretch speech only, never more than ~15% faster than the actor). Turn off if lines feel rushed or padded.",
       "effortTags": "Shout where the original shouts",
       "effortTagsDesc": "Lines whose original take is shouted or spoken in a raised voice are sent to TTS with a [shouting] or [loud] tag, and lines marked as whispered with [whisper]. Only mods analyzed from the Mods page (voice menu → Analyze vocal effort) have tags. Turning this on makes the takes of tagged lines stale; the rest are untouched.",
+      "soundTags": "Sigh and laugh where the text says so",
+      "soundTagsDesc": "A line whose text marks a sound between asterisks — *sigh*, *chuckle*, *laughs*, *ahem*, *cough*, *coughing*, *gasp*, *deep breath* — is sent to TTS with a [sigh], [chuckle], [laughing], [clearing throat], [coughing] or [inhale] tag where the translation has its own marker, so the dub makes the sound instead of dropping it. Laughter comes out in about half the takes, the rest almost always. Turning this on or off makes the takes of such lines stale; the rest are untouched.",
       "effortTagsSummary": "Analyzed mods: {{mods}} · lines with a tag: {{tagged}} · already voiced: {{synthesized}}",
       "effortTagsNotAnalyzable": "This game's mods cannot be analyzed for vocal effort, so the switch changes nothing.",
       "effortTagsConfirmTitle": "Shout where the original shouts?",

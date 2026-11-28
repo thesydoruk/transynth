@@ -14,6 +14,12 @@ export type GameTtsMatchSettings = {
    * the moment it is turned on, and only mods that were analyzed have tags.
    */
   effortTags: boolean;
+  /**
+   * Send an S2 sound tag (`[sigh]`, `[chuckle]`, `[laughing]`, `[clearing throat]`,
+   * `[coughing]`, `[inhale]`) where a line's text marks the sound (`soundTags.ts`). Off
+   * unless switched on: the takes of such lines go stale the moment it is turned on.
+   */
+  soundTags: boolean;
 };
 
 export type GameTtsSettingsMap = Record<string, GameTtsMatchSettings>;
@@ -22,6 +28,7 @@ export const GAME_TTS_MATCH_DEFAULTS: GameTtsMatchSettings = {
   matchLoudness: true,
   matchTiming: true,
   effortTags: false,
+  soundTags: false,
 };
 
 const asBoolean = (value: unknown, fallback: boolean): boolean =>
@@ -39,6 +46,7 @@ export const normalizeGameTtsSettings = (value: unknown): GameTtsSettingsMap => 
       matchLoudness: asBoolean(row.matchLoudness, GAME_TTS_MATCH_DEFAULTS.matchLoudness),
       matchTiming: asBoolean(row.matchTiming, GAME_TTS_MATCH_DEFAULTS.matchTiming),
       effortTags: asBoolean(row.effortTags, GAME_TTS_MATCH_DEFAULTS.effortTags),
+      soundTags: asBoolean(row.soundTags, GAME_TTS_MATCH_DEFAULTS.soundTags),
     };
   }
   return out;

@@ -186,6 +186,8 @@ export const createCreationEngineVoiceAdapter = (
   loadLineCatalog: (db, request) => loadCreationEngineVoiceCatalog(db, request, takes),
 
   loadLineDirections: (pluginPath) => loadCreationEngineLineDirections(pluginPath, records),
+
+  soundTags: true,
 });
 
 /** The adapter of every title that keeps the default `.fuz` takes. */

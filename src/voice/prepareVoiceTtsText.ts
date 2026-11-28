@@ -48,6 +48,7 @@
 
 import { stripDeliveryMarker, translationWithoutDeliveryMarker } from './deliveryMarker';
 import { isPhoneticVocalizationLine, isWordlessSpokenLine } from './phoneticVocalization';
+import { lineSoundTags, placeSoundTags } from './soundTags';
 import type { EffortTag } from './vocalEffort/decide';
 
 /**
@@ -114,6 +115,13 @@ export type PrepareVoiceTtsTextResult =
        * front of `text` (`voiceTtsRequestText`) and part of the version stamp.
        */
       effortTag?: EffortTag;
+      /**
+       * `text` with an S2 sound tag where the line's sound marker stood —
+       * `Так. [sigh] Іди.` for `Так. *зітхає* Іди.`. Present only when the game
+       * has sound tags switched on and the line has such a marker; like the
+       * effort tag it reaches the TTS server and the version stamp, nothing else.
+       */
+      taggedText?: string;
     };
 
 const normalizeLine = (text: string | null | undefined): string => text?.trim() ?? '';
@@ -326,6 +334,8 @@ export const prepareVoiceTtsText = (input: {
   markup?: VoiceTtsMarkupStyle;
   /** Effort tag of the line's original take, when the game has tags switched on. */
   effortTag?: EffortTag | null;
+  /** The game has sound tags switched on (`soundTags.ts`). */
+  soundTags?: boolean;
 }): PrepareVoiceTtsTextResult => {
   const markup = input.markup ?? BETHESDA_VOICE_MARKUP;
   const skipReason = detectVoiceTtsSkipReason(
@@ -336,16 +346,27 @@ export const prepareVoiceTtsText = (input: {
   );
   if (skipReason) return { action: 'skip', reason: skipReason };
 
-  const text = stripVoiceNonSpeechBlocks(spokenTarget(input.lineSource, input.translation), markup);
+  const target = spokenTarget(input.lineSource, input.translation);
+  const text = stripVoiceNonSpeechBlocks(target, markup);
   if (!text) return { action: 'skip', reason: 'empty_after_strip' };
 
   const speakerRaw = normalizeLine(input.speakerSource) || normalizeLine(input.lineSource);
   const speakerText = speakerRaw ? stripVoiceNonSpeechBlocks(speakerRaw, markup) : '';
+
+  // Only where `*…*` is a stage direction: Disco's italics name no sound.
+  const soundTags =
+    input.soundTags && markup.emphasisLineIsNonSpeech
+      ? lineSoundTags(input.lineSource, target)
+      : null;
+  const taggedText = soundTags
+    ? placeSoundTags(target, soundTags, (segment) => stripVoiceNonSpeechBlocks(segment, markup))
+    : null;
 
   return {
     action: 'synthesize',
     text,
     speakerText: speakerText || undefined,
     ...(input.effortTag ? { effortTag: input.effortTag } : {}),
+    ...(taggedText ? { taggedText } : {}),
   };
 };

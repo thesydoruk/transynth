@@ -12,6 +12,7 @@ export type GameTtsMatchSettings = {
   matchLoudness: boolean;
   matchTiming: boolean;
   effortTags: boolean;
+  soundTags: boolean;
 };
 
 export type GameTtsSettingsMap = Record<string, GameTtsMatchSettings>;
@@ -20,6 +21,7 @@ const GAME_TTS_MATCH_DEFAULTS: GameTtsMatchSettings = {
   matchLoudness: true,
   matchTiming: true,
   effortTags: false,
+  soundTags: false,
 };
 
 export const gameTtsMatchFor = (
@@ -55,5 +57,10 @@ export const GAME_TTS_MATCH_TOGGLES: Array<{
     field: 'effortTags',
     labelKey: 'settings.voice.effortTags',
     descKey: 'settings.voice.effortTagsDesc',
+  },
+  {
+    field: 'soundTags',
+    labelKey: 'settings.voice.soundTags',
+    descKey: 'settings.voice.soundTagsDesc',
   },
 ];
