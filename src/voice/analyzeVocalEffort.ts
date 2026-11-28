@@ -15,21 +15,19 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { CONFIG } from '../config';
 import type { Tx } from '../db';
 import { gamePlugin } from '../games/registry';
 import { loadModImportPaths } from '../import/mod/resolvePaths';
 import { loadImportedMod } from '../modImport';
-import { ensureDir } from '../utils/file';
 import type { VoiceFileEntry } from './discoverVoiceFiles';
+import { EFFORT_TAKES_PER_THREAD, measureTakeEffortOffThread } from './effortMeasurePool';
 import { voiceTranslationMapKey } from './loadVoiceTranslations';
 import { measureTakesInChunks, type MeasureTakesResult } from './measureTakesInChunks';
-import { prepareReferenceAudio } from './prepareReferenceAudio';
 import { canSynthesizeVoiceLine } from './prepareVoiceTtsText';
 import { saveClipEffortFeatures } from './saveClipEffortFeatures';
-import { readPcmFromWav } from './speakerReference/pcm';
 import {
   buildSpeakerBaselines,
-  extractEffortFeatures,
   planVocalEffort,
   type EffortClip,
   type EffortFeatures,
@@ -65,6 +63,10 @@ export type AnalyzeVocalEffortResult = {
 };
 
 export type AnalyzeVocalEffortOptions = {
+  /**
+   * Threads that decode and measure takes; `VOICE_EFFORT_WORKERS` when left out.
+   * Analyses running at once share the threads of the first.
+   */
   workers?: number;
   /** Measure every take again instead of only the new ones. */
   force?: boolean;
@@ -81,19 +83,6 @@ export type AnalyzeVocalEffortOptions = {
 };
 
 const DEFAULT_CHUNK_SIZE = 500;
-
-const measureTake = async (
-  entry: VoiceFileEntry,
-  workDir: string,
-): Promise<EffortFeatures | null> => {
-  ensureDir(workDir);
-  try {
-    const { samples, sampleRate } = readPcmFromWav(await prepareReferenceAudio(entry, workDir));
-    return extractEffortFeatures(samples, sampleRate);
-  } finally {
-    fs.rmSync(workDir, { recursive: true, force: true });
-  }
-};
 
 export const analyzeModVocalEffort = async (
   db: Tx,
@@ -158,14 +147,17 @@ export const analyzeModVocalEffort = async (
   const earlier = takes.size - pending.length;
   options.onProgress?.(earlier, takes.size);
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-effort-'));
+  const workers = Math.max(1, Math.floor(options.workers ?? CONFIG.voiceEffortWorkers));
   let measuredRun: MeasureTakesResult;
   try {
     measuredRun = await measureTakesInChunks({
       pending,
-      workers: options.workers ?? 4,
+      // Enough takes in flight to keep every thread's slots full.
+      workers: workers * EFFORT_TAKES_PER_THREAD,
       chunkSize: options.chunkSize ?? DEFAULT_CHUNK_SIZE,
       shouldCancel: options.shouldCancel,
-      measure: (take, i) => measureTake(take.entry, path.join(tempRoot, String(i))),
+      measure: (take, i) =>
+        measureTakeEffortOffThread(take.entry, path.join(tempRoot, String(i)), workers),
       save: (chunk) =>
         saveClipEffortFeatures(
           db,

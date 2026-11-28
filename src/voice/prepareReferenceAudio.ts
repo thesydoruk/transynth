@@ -7,7 +7,7 @@ import { decodeWemTakeToWav } from './wemTakeAudio';
 
 /** Decode a voiced line asset (FUZ/XWM/WAV/WEM) into a reference WAV for XTTS. */
 export const prepareReferenceAudio = async (
-  entry: VoiceFileEntry,
+  entry: Pick<VoiceFileEntry, 'absolutePath' | 'ext' | 'lineKey' | 'variant'>,
   tempDir: string,
 ): Promise<string> => {
   const referencePath = path.join(tempDir, `${entry.lineKey}_${entry.variant}.ref.wav`);

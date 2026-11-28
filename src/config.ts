@@ -207,6 +207,12 @@ export const CONFIG = {
   /** Parallel workers per TM auto-apply chunk (default 1; each worker runs its own DB transaction). */
   tmApplyWorkers: parseMaxParallel(process.env.TM_APPLY_WORKERS, 1, 16),
 
+  /**
+   * Threads that decode and measure original takes in a vocal effort analysis (default 1).
+   * The pool is per process: analyses running at once share it.
+   */
+  voiceEffortWorkers: parseMaxParallel(process.env.VOICE_EFFORT_WORKERS, 1, 32),
+
   /** Parallel heuristic workers per skip-detect job (default 4). */
   skipDetectWorkers: parseMaxParallel(process.env.SKIP_DETECT_WORKERS, 4, 16),
 
