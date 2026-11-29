@@ -22,6 +22,10 @@ export type HostDriver = {
   stop(host: FleetHost, service: FleetService): Promise<void>;
   /** Used VRAM on one GPU in MB, or null when the host gives no reading. */
   gpuUsedMb(host: FleetHost, gpuIndex: number): Promise<number | null>;
+  /** The release last deployed into the service's checkout; null when none ever was. */
+  deployedRelease(host: FleetHost, service: FleetService): Promise<string | null>;
+  /** Put the service's release on the host; `running` recreates its containers in place. */
+  deployRelease(host: FleetHost, service: FleetService, running: boolean): Promise<void>;
 };
 
 const run = (file: string, args: string[], timeoutMs: number): Promise<string> =>
@@ -46,7 +50,8 @@ const run = (file: string, args: string[], timeoutMs: number): Promise<string> =
 export const shellQuote = (word: string): string =>
   /^[A-Za-z0-9_@%+=:,./-]+$/.test(word) ? word : `'${word.replace(/'/g, "'\\''")}'`;
 
-const SSH_OPTS = ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10'];
+// The keep-alive holds the session through a silent image build.
+const SSH_OPTS = ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=30'];
 
 /** `docker compose` with the project pinned by absolute paths, so the cwd does not matter. */
 export const composeCommand = (service: FleetService, verb: string[]): string[] => {
@@ -57,6 +62,31 @@ export const composeCommand = (service: FleetService, verb: string[]): string[] 
   }
   if (project) args.push('-p', project);
   return [...args, ...verb];
+};
+
+/** Where the checkout remembers the release it was last built from (its own git config). */
+const RELEASE_KEY = 'fleet.release';
+
+/**
+ * The commands that put a release on a host, in order. The mark is written last, so a
+ * fetch, checkout or build that fails leaves the checkout "not deployed" and is retried.
+ * A running service is recreated in place: compose leaves containers whose image did not
+ * change alone, so an engine keeps its model. A stopped one only gets new containers, and
+ * the next ordinary start (`up --no-recreate`) runs them.
+ */
+export const releaseCommands = (service: FleetService, running: boolean): string[][] => {
+  const release = service.release;
+  if (!release) throw new Error(`fleet: service ${service.name} has no release`);
+  const git = ['git', '-C', service.compose.dir];
+  const containers = running ? ['up', '-d'] : ['create'];
+  return [
+    [...git, 'fetch', '--quiet', '--tags', 'origin'],
+    [...git, 'checkout', '--quiet', '--detach', `refs/tags/${release.tag}`],
+    // Quiet: a build log outgrows the buffer the command's output is read into.
+    ['docker', ...composeCommand(service, ['build', '--quiet', ...release.build])],
+    ['docker', ...composeCommand(service, [...containers, ...service.compose.services])],
+    [...git, 'config', '--local', RELEASE_KEY, release.tag],
+  ];
 };
 
 type ComposePsRow = { Service?: string; State?: string };
@@ -87,16 +117,53 @@ export const containerStateOf = (
 };
 
 export class ShellHostDriver implements HostDriver {
-  constructor(private readonly commandTimeoutMs = 120_000) {}
+  constructor(
+    private readonly commandTimeoutMs = 120_000,
+    /** An image build can take a while; each step of a release gets this long. */
+    private readonly releaseTimeoutMs = 30 * 60_000,
+  ) {}
 
-  /** Run `docker <args>` where the host's compose files live. */
-  private docker(host: FleetHost, args: string[], timeoutMs: number): Promise<string> {
+  /** Run a command where the host's checkouts and compose files live. */
+  private exec(host: FleetHost, argv: string[], timeoutMs: number): Promise<string> {
     if (host.ssh) {
-      const remote = ['docker', ...args].map(shellQuote).join(' ');
-      return run('ssh', [...SSH_OPTS, host.ssh, remote], timeoutMs);
+      return run('ssh', [...SSH_OPTS, host.ssh, argv.map(shellQuote).join(' ')], timeoutMs);
     }
-    if (host.context) return run('docker', ['--context', host.context, ...args], timeoutMs);
+    if (host.context) {
+      const [file = '', ...args] = argv;
+      // The controller shares this host's disk: only the engine needs the context.
+      if (file === 'docker') return run('docker', ['--context', host.context, ...args], timeoutMs);
+      return run(file, args, timeoutMs);
+    }
     return Promise.reject(new Error(`fleet: host ${host.name} has neither ssh nor context`));
+  }
+
+  private docker(host: FleetHost, args: string[], timeoutMs: number): Promise<string> {
+    return this.exec(host, ['docker', ...args], timeoutMs);
+  }
+
+  async deployedRelease(host: FleetHost, service: FleetService): Promise<string | null> {
+    const out = await this.exec(
+      host,
+      [
+        'git',
+        '-C',
+        service.compose.dir,
+        'config',
+        '--local',
+        '--default',
+        '',
+        '--get',
+        RELEASE_KEY,
+      ],
+      this.commandTimeoutMs,
+    );
+    return out.trim() || null;
+  }
+
+  async deployRelease(host: FleetHost, service: FleetService, running: boolean): Promise<void> {
+    for (const argv of releaseCommands(service, running)) {
+      await this.exec(host, argv, this.releaseTimeoutMs);
+    }
   }
 
   async containerState(host: FleetHost, service: FleetService): Promise<ContainerState> {

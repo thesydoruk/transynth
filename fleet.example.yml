@@ -12,6 +12,12 @@
 # first, and only after `idleUnloadSec` without demand. `url` is how transynth reaches
 # the service; while it is up and healthy the controller writes it into
 # Settings → Services as a managed row.
+#
+# `release` pins the project's checkout to a tag of its own repository: the controller
+# fetches the tag into `compose.dir`, checks it out, rebuilds the images and replaces the
+# containers, never while the service has work. Changing the tag here (and restarting the
+# controller) is the deployment. `release: { tag: v1.2.0, build: [server] }` rebuilds only
+# the services named. Without `release` the checkout is the operator's.
 
 pollSec: 15
 
@@ -58,6 +64,7 @@ services:
     compose:
       dir: /home/valerii/Source/xtts-dataset-builder
       services: [vllm, server]
+    release: v0.7.0
     url: http://192.168.50.140:8080
     maxParallel: 12 # the server allows 24 (FISH_SPEECH_MAX_CONCURRENT_REQUESTS); vLLM batches them
     vramMb: 25600

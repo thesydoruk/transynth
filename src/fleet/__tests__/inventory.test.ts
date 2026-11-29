@@ -84,3 +84,35 @@ describe('parseFleetInventory CPU services', () => {
     expect(inv.services[1]).toMatchObject({ gpu: 0, vramMb: 5, keep: false });
   });
 });
+
+describe('parseFleetInventory release', () => {
+  const withRelease = (release: string): string =>
+    `${base}  - name: s2
+    kinds: [tts]
+    host: a
+    compose: { dir: /opt/s2, services: [engine, gateway] }
+    url: http://a:8080
+    vramMb: 100
+    release: ${release}
+`;
+
+  it('reads a bare tag and rebuilds every compose service by default', () => {
+    const inv = parseFleetInventory(withRelease('v1.2.0'));
+    expect(inv.services[0]).toMatchObject({ release: null });
+    expect(inv.services[1]).toMatchObject({
+      release: { tag: 'v1.2.0', build: ['engine', 'gateway'] },
+    });
+  });
+
+  it('reads the services to rebuild', () => {
+    const inv = parseFleetInventory(withRelease('{ tag: v1.2.0, build: [gateway] }'));
+    expect(inv.services[1]?.release).toEqual({ tag: 'v1.2.0', build: ['gateway'] });
+  });
+
+  it('rejects a tag that is not a tag name and a build outside the service', () => {
+    expect(() => parseFleetInventory(withRelease('"v1; rm -rf /"'))).toThrow('not a tag name');
+    expect(() => parseFleetInventory(withRelease('{ tag: v1.2.0, build: [other] }'))).toThrow(
+      'not one of its own',
+    );
+  });
+});

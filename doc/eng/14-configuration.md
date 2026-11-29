@@ -259,6 +259,22 @@ on the hosts: Docker, the NVIDIA toolkit, the checked-out compose projects and a
 for the controller suffice. The ssh target is resolved by the controller's own
 `~/.ssh/config`, so inside the `fleet` container mount that file and the key read-only.
 
+A service whose project is built from its own repository can be pinned to a release:
+`release: v0.7.0` (or `release: { tag: v0.7.0, build: [server] }` to rebuild only some of
+its compose services). The controller then deploys it instead of the operator. When the
+checkout in `compose.dir` was last built from another tag, it runs `git fetch --tags`,
+checks the tag out, `docker compose build`, and replaces the containers — in place when
+the service is running (containers whose image did not change are left alone, so an engine
+keeps its model), or ready for the next start when it is stopped. The checkout remembers
+the release in its own git config (`fleet.release`), written last, so a step that fails is
+retried after the service's `startTimeoutSec` and the old containers stay runnable
+meanwhile. A deployment never interrupts work: a running service whose kinds are in demand
+keeps its release until the demand is gone. To deploy a new version, change the tag in
+`fleet.yml` and restart the controller; `GET /api/fleet` shows `release.wanted`,
+`release.deployed` and the last error per service. The checkout needs an `origin` remote
+the host can fetch, and uncommitted changes to tracked files there stop the checkout —
+the controller reports that and does not discard them.
+
 ## Server Settings
 
 | Variable                  | Default        | Description                                                                                                     |
