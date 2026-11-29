@@ -1,5 +1,11 @@
 import { describe, expect, it } from '@jest/globals';
-import { composeCommand, containerStateOf, parseComposePs, shellQuote } from '../driver';
+import {
+  composeCommand,
+  containerStateOf,
+  parseComposePs,
+  releaseCommands,
+  shellQuote,
+} from '../driver';
 import type { FleetService } from '../inventory';
 
 const service = (compose: Partial<FleetService['compose']>): FleetService => ({
@@ -9,6 +15,7 @@ const service = (compose: Partial<FleetService['compose']>): FleetService => ({
   gpu: 0,
   keep: false,
   compose: { dir: '/srv/x', files: [], project: null, services: ['x'], ...compose },
+  release: null,
   url: 'http://x',
   maxParallel: 1,
   apiKey: '',
@@ -76,5 +83,31 @@ describe('parseComposePs / containerStateOf', () => {
     expect(containerStateOf([], ['vllm', 'server'])).toBe('missing');
     expect(containerStateOf(rows, ['vllm'])).toBe('running');
     expect(containerStateOf(rows, ['vllm', 'server'])).toBe('stopped');
+  });
+});
+
+describe('releaseCommands', () => {
+  const pinned = (): FleetService => ({
+    ...service({ dir: '/srv/fish', services: ['vllm', 'server'] }),
+    release: { tag: 'v0.7.0', build: ['server'] },
+  });
+  const compose = ['docker', 'compose', '--project-directory', '/srv/fish'];
+
+  it('fetches the tag, checks it out, rebuilds, replaces the containers, then marks it', () => {
+    expect(releaseCommands(pinned(), false)).toEqual([
+      ['git', '-C', '/srv/fish', 'fetch', '--quiet', '--tags', 'origin'],
+      ['git', '-C', '/srv/fish', 'checkout', '--quiet', '--detach', 'refs/tags/v0.7.0'],
+      [...compose, 'build', '--quiet', 'server'],
+      [...compose, 'create', 'vllm', 'server'],
+      ['git', '-C', '/srv/fish', 'config', '--local', 'fleet.release', 'v0.7.0'],
+    ]);
+  });
+
+  it('recreates a running service in place', () => {
+    expect(releaseCommands(pinned(), true)[3]).toEqual([...compose, 'up', '-d', 'vllm', 'server']);
+  });
+
+  it('refuses a service that is not pinned', () => {
+    expect(() => releaseCommands(service({}), false)).toThrow('has no release');
   });
 });

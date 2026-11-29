@@ -16,42 +16,13 @@ import type { ServiceEndpoint, ServiceKind } from '../services/kinds';
 import type { FleetOverride } from './channel';
 import type { QueueCounts } from './demand';
 import { readDemand } from './demand';
-import { fleetHost, type FleetInventory, type FleetService } from './inventory';
+import { fleetHost, type FleetInventory } from './inventory';
 import type { HostDriver } from './driver';
+import { ReleaseKeeper } from './release';
 import { planFleet, type Demand, type FleetAction, type ServiceState } from './scheduler';
+import type { FleetActionRecord, FleetGpuView, FleetServiceView, FleetSnapshot } from './views';
 
-export type FleetServiceView = ServiceState & {
-  kinds: FleetService['kinds'];
-  host: string;
-  gpu: number | null;
-  url: string;
-  vramMb: number;
-  priority: number;
-  container: 'running' | 'stopped' | 'missing' | 'unknown';
-  lastError: string | null;
-};
-
-export type FleetGpuView = {
-  host: string;
-  index: number;
-  name: string;
-  vramMb: number;
-  /** Declared VRAM of services up or coming up on it. */
-  committedMb: number;
-  /** nvidia-smi reading, when the host gives one. */
-  usedMb: number | null;
-};
-
-export type FleetActionRecord = FleetAction & { at: string; ok: boolean; error: string | null };
-
-export type FleetSnapshot = {
-  at: string;
-  pollSec: number;
-  demand: Demand;
-  services: FleetServiceView[];
-  gpus: FleetGpuView[];
-  actions: FleetActionRecord[];
-};
+export type { FleetActionRecord, FleetGpuView, FleetServiceView, FleetSnapshot } from './views';
 
 export type FleetControllerDeps = {
   readCounts: (queueName: string) => Promise<QueueCounts>;
@@ -81,6 +52,7 @@ export class FleetController {
   private readonly actions: FleetActionRecord[] = [];
   private lastEndpointsJson = '';
   private readonly now: () => number;
+  private readonly releases: ReleaseKeeper;
 
   constructor(
     readonly inventory: FleetInventory,
@@ -88,6 +60,7 @@ export class FleetController {
     private readonly deps: FleetControllerDeps,
   ) {
     this.now = deps.now ?? Date.now;
+    this.releases = new ReleaseKeeper(driver, deps.log);
     for (const service of inventory.services) {
       this.tracked.set(service.name, {
         name: service.name,
@@ -211,6 +184,14 @@ export class FleetController {
           return d != null && (d.waiting > 0 || d.active > 0);
         });
       t.idleSinceMs = wanted ? null : (t.idleSinceMs ?? nowMs);
+
+      // A pinned release is deployed here, never under a job (`release.ts`).
+      const outcome = await this.releases.keep(host, service, { container, busy: wanted }, nowMs);
+      if (outcome === 'restarted') {
+        t.status = 'starting';
+        t.startedAtMs = nowMs;
+        t.healthy = false;
+      }
     }
   }
 
@@ -301,6 +282,7 @@ export class FleetController {
         priority: service.priority,
         container: t.container,
         lastError: t.lastError,
+        release: this.releases.view(service),
       };
     });
     const gpus: FleetGpuView[] = [];

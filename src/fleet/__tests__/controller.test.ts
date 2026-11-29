@@ -15,7 +15,8 @@ hosts:
     gpus: [{ index: 0, name: card, vramMb: 20000 }]
 services:
   - { name: fish, kinds: [tts], host: box, gpu: 0, url: http://fish:8080, vramMb: 9000, priority: 5,
-      idleUnloadSec: 30, startTimeoutSec: 20, maxParallel: 2, compose: { dir: /x, files: [], project: null, services: [fish] } }
+      idleUnloadSec: 30, startTimeoutSec: 20, maxParallel: 2, release: v2,
+      compose: { dir: /x, files: [], project: null, services: [fish] } }
   - { name: gemma, kinds: [llm], host: box, gpu: 0, url: http://gemma:8000, vramMb: 12000,
       priority: 7, idleUnloadSec: 30, startTimeoutSec: 20, compose: { dir: /x, files: [], project: null, services: [gemma] } }
 `);
@@ -39,6 +40,15 @@ class FakeDriver implements HostDriver {
   }
   async gpuUsedMb(): Promise<number | null> {
     return 1234;
+  }
+  /** The release on the host; the scenarios that are not about releases start at v2. */
+  deployed: string | null = 'v2';
+  async deployedRelease(): Promise<string | null> {
+    return this.deployed;
+  }
+  async deployRelease(_host: unknown, service: { name: string }, running: boolean): Promise<void> {
+    this.calls.push(`deploy ${service.name} ${running ? 'running' : 'stopped'}`);
+    this.deployed = 'v2';
   }
 }
 
@@ -161,5 +171,42 @@ describe('FleetController', () => {
     delete f.overrides.fish;
     await f.controller.tick();
     expect(f.driver.calls).toEqual(['up fish', 'stop fish', 'up fish']);
+  });
+
+  it('rebuilds a stopped service at its pinned release before starting it', async () => {
+    const f = build();
+    f.driver.deployed = 'v1';
+    f.counts.set('transynth-voice', { waiting: 1, active: 0 });
+    const snap = await f.controller.tick();
+    expect(f.driver.calls).toEqual(['deploy fish stopped', 'up fish']);
+    expect(snap.services.find((s) => s.name === 'fish')?.release).toEqual({
+      wanted: 'v2',
+      deployed: 'v2',
+      error: null,
+    });
+    expect(snap.services.find((s) => s.name === 'gemma')?.release).toBeNull();
+  });
+
+  it('replaces a running service with its pinned release only once its work is done', async () => {
+    const f = build();
+    f.counts.set('transynth-voice', { waiting: 1, active: 0 });
+    f.healthy.add('http://fish:8080');
+    await f.controller.tick();
+    await f.controller.tick(); // running and healthy at v2
+    f.driver.deployed = 'v1'; // the inventory now asks for a newer release than the host has
+    await f.controller.tick();
+    expect(f.driver.calls).toEqual(['up fish']); // a voice job is still waiting
+    f.counts.delete('transynth-voice');
+    f.healthy.delete('http://fish:8080');
+    let snap = await f.controller.tick();
+    expect(f.driver.calls).toEqual(['up fish', 'deploy fish running']);
+    expect(snap.services.find((s) => s.name === 'fish')).toMatchObject({
+      status: 'starting',
+      healthy: false,
+    });
+    expect(f.endpoints().some((e) => e.kind === 'tts')).toBe(false);
+    f.healthy.add('http://fish:8080');
+    snap = await f.controller.tick();
+    expect(snap.services.find((s) => s.name === 'fish')?.status).toBe('running');
   });
 });

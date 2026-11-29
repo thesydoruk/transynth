@@ -47,6 +47,12 @@ export type FleetService = {
     /** Compose services started and stopped together (an engine and its gateway). */
     services: string[];
   };
+  /**
+   * The release the project's checkout in `compose.dir` has to be at. The controller
+   * fetches the tag, checks it out, rebuilds `build` and recreates the containers
+   * (`release.ts`). Null leaves the checkout to the operator.
+   */
+  release: { tag: string; build: string[] } | null;
   /** How the pipeline reaches it when it is up; becomes a managed registry row. */
   url: string;
   maxParallel: number;
@@ -123,6 +129,34 @@ const parseHost = (raw: Record<string, unknown>): FleetHost => {
   };
 };
 
+/** `release: v1.2.0`, or `release: { tag: v1.2.0, build: [server] }` to rebuild only some. */
+const parseRelease = (
+  raw: unknown,
+  name: string,
+  composeServices: string[],
+): FleetService['release'] => {
+  if (raw == null) return null;
+  const release = (typeof raw === 'string' ? { tag: raw } : raw) as Record<string, unknown>;
+  const tag = asString(release.tag, `service ${name}.release.tag`);
+  // It becomes a git ref and a shell word on the host.
+  if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(tag)) {
+    throw new Error(`fleet: service ${name}.release.tag is not a tag name: ${tag}`);
+  }
+  const buildRaw = release.build;
+  const build =
+    buildRaw == null
+      ? [...composeServices]
+      : (Array.isArray(buildRaw) ? buildRaw : [buildRaw]).map((s) =>
+          asString(s, `service ${name}.release.build`),
+        );
+  for (const built of build) {
+    if (!composeServices.includes(built)) {
+      throw new Error(`fleet: service ${name}.release.build names ${built}, not one of its own`);
+    }
+  }
+  return { tag, build };
+};
+
 const parseService = (raw: Record<string, unknown>, hosts: FleetHost[]): FleetService => {
   const name = asString(raw.name, 'service.name');
   const hostName = asString(raw.host, `service ${name}.host`);
@@ -164,6 +198,7 @@ const parseService = (raw: Record<string, unknown>, hosts: FleetHost[]): FleetSe
       project: typeof compose.project === 'string' && compose.project ? compose.project : null,
       services: composeServices,
     },
+    release: parseRelease(raw.release, name, composeServices),
     url: asString(raw.url, `service ${name}.url`).replace(/\/+$/, ''),
     maxParallel: Math.max(
       1,
