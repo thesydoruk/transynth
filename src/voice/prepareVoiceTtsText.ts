@@ -299,6 +299,18 @@ export const canSynthesizeVoiceLine = (
   stripVoiceNonSpeechBlocks(spokenTarget(lineSource, translation), markup).length > 0;
 
 /**
+ * The line's own original as it is spoken — its stage directions stripped — for
+ * the TTS request's `source_text`. Not the reference transcript: in speaker mode
+ * that belongs to another line. Undefined when nothing is left to send.
+ *
+ * @example spokenSourceText('*sigh* Robots about.') → 'Robots about.'
+ */
+export const spokenSourceText = (
+  lineSource: string | null | undefined,
+  markup: VoiceTtsMarkupStyle = BETHESDA_VOICE_MARKUP,
+): string | undefined => stripVoiceNonSpeechBlocks(normalizeLine(lineSource), markup) || undefined;
+
+/**
  * Build the TTS payload for one voiced line.
  *
  * @param input.lineSource — English INFO NAM1 of the line being synthesized

@@ -22,6 +22,7 @@ import { pickVoiceTtsReference } from './pickVoiceTtsReference';
 import { prepareReferenceAudio } from './prepareReferenceAudio';
 import {
   prepareVoiceTtsText,
+  spokenSourceText,
   stripVoiceNonSpeechBlocks,
   voiceTtsSkipMessage,
 } from './prepareVoiceTtsText';
@@ -232,6 +233,7 @@ export const synthesizeModVoiceLineBuffers = async (
       {
         baseUrl: ttsBaseUrl,
         language: resolveTtsLanguage(opts.tgtLang),
+        sourceText: spokenSourceText(row.source),
         synthesis: picked.matchTiming === false ? { ...synthesis, matchTiming: false } : synthesis,
       },
     );

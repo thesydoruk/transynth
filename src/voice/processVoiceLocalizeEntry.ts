@@ -12,7 +12,11 @@ import { voiceSpeakerKey } from './speakerReference';
 import { lookupVoiceSynthesisVersion, voiceSynthesisStateKey } from './voiceSynthesisState';
 import { pickVoiceTtsReference, type SpeakerRefCacheEntry } from './pickVoiceTtsReference';
 import { prepareReferenceAudio } from './prepareReferenceAudio';
-import { stripVoiceNonSpeechBlocks, type PrepareVoiceTtsTextResult } from './prepareVoiceTtsText';
+import {
+  spokenSourceText,
+  stripVoiceNonSpeechBlocks,
+  type PrepareVoiceTtsTextResult,
+} from './prepareVoiceTtsText';
 import { FUZ_TAKES, type VoiceTakeFormat } from './takeFormat';
 import { takeOnDisk, writeVoiceTake, writeVoiceTakeIfChanged } from './takeSidecars';
 import type { TakeSpeakerSexResolver } from './takeSpeakerSex';
@@ -168,6 +172,7 @@ export const processVoiceLocalizeEntry = async (
       {
         baseUrl: ttsBaseUrl,
         language: resolveTtsLanguage(tgtLang),
+        sourceText: spokenSourceText(row.source),
         synthesis: {
           ...(await voiceLineSynthesisParams(db, synthesis, resynth)),
           ...(picked.matchTiming === false ? { matchTiming: false } : {}),

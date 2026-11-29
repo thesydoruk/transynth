@@ -65,6 +65,7 @@ export const synthesizeSegmentTake = async (
   const synthesis = await withLiveRetryPolicy(db, opts.synthesis);
   const result = await synthesize(opts.text, clips, {
     language: resolveTtsLanguage(opts.tgtLang),
+    sourceText: opts.seg.source_text,
     synthesis,
     signal: opts.signal,
   });
