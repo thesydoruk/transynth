@@ -19,6 +19,7 @@ import {
 } from '../../../voice/pickVoiceTtsReference';
 import { prepareReferenceAudio } from '../../../voice/prepareReferenceAudio';
 import {
+  spokenSourceText,
   stripVoiceNonSpeechBlocks,
   type PrepareVoiceTtsTextResult,
 } from '../../../voice/prepareVoiceTtsText';
@@ -155,6 +156,7 @@ export const processDiscoVoiceEntry = async (
       {
         baseUrl: ttsBaseUrl,
         language: resolveTtsLanguage(tgtLang),
+        sourceText: spokenSourceText(row.source, DISCO_VOICE_MARKUP),
         synthesis: await voiceLineSynthesisParams(db, synthesis, resynth),
         signal,
       },

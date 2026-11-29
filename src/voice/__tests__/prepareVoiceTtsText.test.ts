@@ -4,8 +4,26 @@ import {
   isFullNonSpeechMarkerLine,
   isInterjectStubEdid,
   prepareVoiceTtsText,
+  spokenSourceText,
   stripVoiceNonSpeechBlocks,
 } from '../prepareVoiceTtsText';
+
+describe('spokenSourceText', () => {
+  it('is the line itself without its stage directions', () => {
+    expect(spokenSourceText('*sigh* Robots about.')).toBe('Robots about.');
+    expect(spokenSourceText('  Work to do. ')).toBe('Work to do.');
+  });
+
+  it('is undefined when nothing is spoken', () => {
+    expect(spokenSourceText('*Gasping*')).toBeUndefined();
+    expect(spokenSourceText('')).toBeUndefined();
+    expect(spokenSourceText(null)).toBeUndefined();
+  });
+
+  it("follows the game's markup", () => {
+    expect(spokenSourceText('The *real* robots.', DISCO_VOICE_MARKUP)).toBe('The real robots.');
+  });
+});
 
 describe('stripVoiceNonSpeechBlocks', () => {
   it('removes prefix, suffix, and mid blocks', () => {

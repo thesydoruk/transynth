@@ -57,6 +57,12 @@ export type TtsSynthesizeOptions = {
   language?: string;
   /** English transcript of a single `speaker_wav` (Fish Speech `speaker_text`). */
   speakerText?: string;
+  /**
+   * The line being spoken in the language it was translated from (Fish Speech
+   * `source_text`). It is not spoken: the server reads it to choose the stress
+   * of a word that can be read two ways (`ро́боти` for "robots", `робо́ти` for "work").
+   */
+  sourceText?: string | null;
   timeoutMs?: number;
   synthesis?: Partial<TtsSynthesisParams>;
   /** Abort an in-flight Fish Speech request (job Stop). */
@@ -103,6 +109,8 @@ export const buildSynthesisForm = (
   form.append('text', trimmed);
   form.append('backend', 'fish-speech');
   if (options.language) form.append('language', options.language);
+  const sourceText = options.sourceText?.trim();
+  if (sourceText) form.append('source_text', sourceText);
   const texts = speakerTextsForClips(clips, trimmed);
   clips.forEach((clip, index) => {
     if (clip.wav.length === 0) throw new Error('Reference audio is empty');

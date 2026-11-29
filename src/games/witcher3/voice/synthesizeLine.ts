@@ -15,6 +15,7 @@ import { synthesizeWav, type TtsSynthesisParams } from '../../../tts/ttsClient';
 import { ensureDir } from '../../../utils/file';
 import {
   prepareVoiceTtsText,
+  spokenSourceText,
   stripVoiceNonSpeechBlocks,
   type PrepareVoiceTtsTextResult,
 } from '../../../voice/prepareVoiceTtsText';
@@ -171,6 +172,7 @@ export const synthesizeW3LineBuffers = async (
       {
         baseUrl: options.ttsBaseUrl,
         language: resolveTtsLanguage(options.tgtLang),
+        sourceText: spokenSourceText(line.source, WITCHER3_VOICE_MARKUP),
         synthesis: await voiceLineSynthesisParams(options.db, options.synthesis, options.resynth),
         signal: options.signal,
       },

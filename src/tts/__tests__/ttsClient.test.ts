@@ -29,6 +29,27 @@ describe('buildSynthesisForm', () => {
     expect(form.get('backend')).toBe('fish-speech');
   });
 
+  it('sends the line in its original language as source_text', () => {
+    const form = buildSynthesisForm('Тут роботи.', Buffer.from('RIFF'), {
+      speakerText: 'Hello there.',
+      sourceText: '  Robots about. ',
+    });
+
+    expect(form.get('source_text')).toBe('Robots about.');
+    // The reference transcript is another field and stays as it was.
+    expect(form.get('speaker_text')).toBe('Hello there.');
+  });
+
+  it('omits source_text when there is no original to send', () => {
+    expect(buildSynthesisForm('Привіт.', Buffer.from('RIFF')).get('source_text')).toBeNull();
+    expect(
+      buildSynthesisForm('Привіт.', Buffer.from('RIFF'), { sourceText: ' ' }).get('source_text'),
+    ).toBeNull();
+    expect(
+      buildSynthesisForm('Привіт.', Buffer.from('RIFF'), { sourceText: null }).get('source_text'),
+    ).toBeNull();
+  });
+
   it('includes default match flags', () => {
     const form = buildSynthesisForm('Привіт.', Buffer.from('RIFF'));
 
