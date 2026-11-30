@@ -16,8 +16,8 @@ const clock = (seconds: number): string => {
 
 /**
  * The players of a VIDEO record: the phrase as the actor spoke it (a slice of
- * the separated speech track) and, once the video is dubbed, the take in the
- * dub, from the phrase's start to the next phrase.
+ * the separated speech track) and, once the phrase has one, its synthesized
+ * take on its own, without the background the dub mixes it over.
  */
 export const VideoPhrasePanel = ({ modId, activeRow }: VideoPhrasePanelProps) => {
   const { t } = useTranslation();
@@ -29,7 +29,6 @@ export const VideoPhrasePanel = ({ modId, activeRow }: VideoPhrasePanelProps) =>
   });
   if (isLoading || !data) return null;
 
-  const dubTo = data.nextStartS ?? data.durationS ?? data.endS + 5;
   return (
     <div className={styles.panel}>
       <span className={styles.timing}>
@@ -47,12 +46,12 @@ export const VideoPhrasePanel = ({ modId, activeRow }: VideoPhrasePanelProps) =>
           aria-label={t('modEditor.videoPhraseOriginal')}
         />
       )}
-      {data.hasDub ? (
+      {data.hasTake ? (
         <audio
           controls
           preload="none"
           className={styles.player}
-          src={api.video.audioUrl(modId, data.videoId, 'dub', { from: data.startS, to: dubTo })}
+          src={api.video.takeUrl(modId, data.videoId, data.idx)}
           aria-label={t('modEditor.videoPhraseDub')}
         />
       ) : (

@@ -6,7 +6,7 @@ import type { CommitAdvance } from '../DialogsMode/components/DialogLineRow/Dial
 import type { VoiceLineHandlers } from './components/VoiceLinesView/VoiceLinesView';
 import { VoiceNavigator } from './components/VoiceNavigator';
 import { VoiceLinesView } from './components/VoiceLinesView';
-import { MediaTab, useGameHasMedia } from './components/MediaTab';
+import { MediaTab, useGameHasMedia, useModHasVideos } from './components/MediaTab';
 import { VoiceTabs, type VoiceTab } from './components/VoiceTabs';
 import {
   applyVoiceStatusMatch,
@@ -44,8 +44,8 @@ export interface VoiceModeProps {
 /**
  * Voice editor in two tabs: the characters — speakers in a navigator beside
  * the dubbed lines of the selected one, mirroring {@link DialogsMode} — and
- * the media, the mod's cutscene videos and their dubs. The media tab shows
- * only for a game that ships videos.
+ * the media, the mod's cutscene videos and their dubs. The tabs show only for
+ * a mod that has videos; any other mod gets the characters alone.
  */
 export const VoiceMode = ({
   modId,
@@ -57,7 +57,9 @@ export const VoiceMode = ({
 }: VoiceModeProps) => {
   const qc = useQueryClient();
   const state = useVoiceState();
-  const hasMedia = useGameHasMedia(gameId);
+  // The tabs show only when the mod has videos; otherwise the characters stand alone.
+  const gameHasMedia = useGameHasMedia(gameId);
+  const hasMedia = useModHasVideos(modId, targetLang, gameHasMedia) && gameHasMedia;
   const [tab, setTab] = useState<VoiceTab>('speakers');
   const activeTab: VoiceTab = hasMedia ? tab : 'speakers';
   const searchRef = useRef<HTMLInputElement>(null);

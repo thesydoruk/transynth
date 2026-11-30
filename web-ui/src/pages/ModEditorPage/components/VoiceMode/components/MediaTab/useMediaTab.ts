@@ -142,6 +142,20 @@ export const useMediaTab = (modId: number, targetLang: string) => {
 
 export type MediaTabState = ReturnType<typeof useMediaTab>;
 
+/**
+ * Whether this mod has any video at all: without one the voice editor shows the
+ * characters alone, with no tabs. Shares the media tab's list query and cache.
+ */
+export const useModHasVideos = (modId: number, targetLang: string, enabled: boolean): boolean => {
+  const { data } = useQuery({
+    queryKey: ['video-assets', modId, targetLang],
+    queryFn: () => api.video.list(modId, targetLang),
+    enabled,
+    staleTime: 30_000,
+  });
+  return (data?.assets.length ?? 0) > 0;
+};
+
 /** Whether the mod's game ships videos the agent can dub, from the cached catalogue. */
 export const useGameHasMedia = (gameId: string | null | undefined): boolean => {
   const { data: games } = useQuery({

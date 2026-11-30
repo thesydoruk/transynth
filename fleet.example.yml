@@ -96,12 +96,16 @@ services:
   # Starfield `.ffxanim` calls go to any of them too, so every instance needs the Starfield
   # Creation Kit tools in its tools folder (`tools/starfield/` beside its compose file, the
   # layout `npm run tools:install` writes to data/tools/voice/starfield/).
+  # Video previews encode on the GPU's NVENC block when the instance has one: list
+  # compose.gpu.yml (services/bethesda-tools/) after its compose file. One 720p stream at
+  # a time is a few hundred MB of VRAM, so it still declares no `gpu` here.
   - name: bethesda-tools
     kinds: [tools]
     host: gaming-pc
     keep: true
     compose:
       dir: /home/valerii/bethesda-tools
+      files: [compose.yml, compose.gpu.yml]
       services: [bethesda-tools]
     url: http://192.168.50.140:3211
     maxParallel: 8

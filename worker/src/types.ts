@@ -37,6 +37,7 @@ export const JOB_KINDS = [
   'video-separate',
   'video-dub',
   'video-pack',
+  'video-preview',
 ] as const;
 
 export type JobKind = (typeof JOB_KINDS)[number];

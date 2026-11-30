@@ -47,20 +47,6 @@ export const selectVisiblePhrases = (
   );
 };
 
-export type SecondsRange = { from: number; to: number };
-
-/** The dub of each phrase, by segment id: from its start to the next phrase, overrun included. */
-export const phraseDubRanges = (
-  segments: readonly VideoSegment[],
-  durationS: number | null,
-): Map<number, SecondsRange> =>
-  new Map(
-    segments.map((seg, i) => [
-      seg.id,
-      { from: seg.start_s, to: segments[i + 1]?.start_s ?? durationS ?? seg.end_s + 5 },
-    ]),
-  );
-
 export const formatDuration = (seconds: number | null): string => {
   if (seconds == null) return '—';
   const whole = Math.round(seconds);

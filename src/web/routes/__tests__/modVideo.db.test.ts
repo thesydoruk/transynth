@@ -7,11 +7,12 @@ import path from 'node:path';
 import '../../../games';
 import { PATHS } from '../../../paths';
 import { registerModVideoRoutes } from '../mods/video';
+import { registerModVideoJobRoutes } from '../mods/videoJobs';
 import { insertMod, useTestDb } from '../../../testing/testDb';
 import { useTestApp } from '../../../testing/testApp';
 import { resolveVideoAudioPath, videoFile, videoFileRelPath } from '../../../video/audioStore';
 import { registerVideoAsset, setVideoAssetPacked, setVideoAssetProbe } from '../../../video/db';
-import { replaceVideoSegments } from '../../../video/segments';
+import { replaceVideoSegments, setSegmentTake } from '../../../video/segments';
 import { syncVideoRecords } from '../../../video/videoRecords';
 
 const uploads = fs.mkdtempSync(path.join(os.tmpdir(), 'video-routes-'));
@@ -44,7 +45,7 @@ const intro = {
 
 describe('mod video API', () => {
   const db = useTestDb();
-  const app = useTestApp(db, withMultipart, registerModVideoRoutes);
+  const app = useTestApp(db, withMultipart, registerModVideoRoutes, registerModVideoJobRoutes);
   let modId: number;
   beforeEach(async () => {
     modId = await insertMod(db(), { name: 'Fallout4' });
@@ -157,6 +158,7 @@ describe('mod video API', () => {
       durationS: 164.5,
       hasSpeech: false,
       hasDub: false,
+      hasTake: false,
       takeSimilarity: null,
       tempo: null,
       overrun: false,
@@ -170,6 +172,46 @@ describe('mod video API', () => {
       (await app().inject({ method: 'GET', url: `/api/mods/${modId}/video/phrase/999999` }))
         .statusCode,
     ).toBe(404);
+  });
+
+  it("serves a phrase's take on its own, without the background", async () => {
+    const asset = await registerVideoAsset(db(), modId, intro);
+    await replaceVideoSegments(
+      db(),
+      asset.id,
+      [
+        { idx: 0, startS: 1, endS: 2.5, speaker: 'A', text: 'War.' },
+        { idx: 1, startS: 4, endS: 6, speaker: 'A', text: 'The end.' },
+      ],
+      new Map(),
+    );
+    const takeRel = path.join('assets', String(asset.id), 'takes', '0000.wav');
+    fs.mkdirSync(path.dirname(resolveVideoAudioPath(takeRel)), { recursive: true });
+    fs.writeFileSync(resolveVideoAudioPath(takeRel), 'RIFF-take');
+    const { rows } = await db().query<{ id: number }>(
+      `SELECT id FROM video_segments WHERE video_id = $1 AND idx = 0`,
+      [asset.id],
+    );
+    await setSegmentTake(db(), rows[0]!.id, { relPath: takeRel, similarity: 0.8, version: 'v1' });
+
+    const take = await app().inject({
+      method: 'GET',
+      url: `/api/mods/${modId}/video/${asset.id}/takes/0`,
+    });
+    expect(take.statusCode).toBe(200);
+    expect(take.headers['content-type']).toBe('audio/wav');
+    expect(take.body).toBe('RIFF-take');
+
+    const none = await app().inject({
+      method: 'GET',
+      url: `/api/mods/${modId}/video/${asset.id}/takes/1`,
+    });
+    expect(none.statusCode).toBe(404);
+    expect(none.json().error).toMatch(/no take yet/);
+    expect(
+      (await app().inject({ method: 'GET', url: `/api/mods/${modId}/video/${asset.id}/takes/x` }))
+        .statusCode,
+    ).toBe(400);
   });
 
   it('refuses bad input', async () => {

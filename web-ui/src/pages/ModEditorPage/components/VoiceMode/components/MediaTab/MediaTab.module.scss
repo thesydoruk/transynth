@@ -123,3 +123,48 @@
   font-size: 12px;
   overflow-x: auto;
 }
+
+/* ── Video preview popup ───────────────────────────────────────────────── */
+
+.previewVideo {
+  display: block;
+  width: 100%;
+  max-height: 75vh;
+  background: #000;
+  border-radius: 4px;
+}
+
+.previewWait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 32px 16px;
+  text-align: center;
+
+  p {
+    margin: 0;
+  }
+}
+
+.previewSpinner {
+  width: 28px;
+  height: 28px;
+  margin-bottom: 8px;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: previewSpin 0.9s linear infinite;
+}
+
+@keyframes previewSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.previewError {
+  margin: 0;
+  padding: 16px;
+  color: var(--danger);
+}

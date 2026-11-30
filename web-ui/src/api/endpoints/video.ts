@@ -46,6 +46,21 @@ export const videoEndpoints = {
       method: 'POST',
     }),
   packStatus: (jobId: number) => req<VideoJobStatus>(`/api/video-pack/${jobId}`),
+  /** The browser preview: `ready`, or the `jobId` of the conversion making it. */
+  preview: (modId: number, id: number) =>
+    req<{ ready: true } | { ready: false; jobId: number }>(`${base(modId)}/${id}/preview`, {
+      method: 'POST',
+    }),
+  previewStatus: (jobId: number) => req<VideoJobStatus>(`/api/video-preview/${jobId}`),
+  /** The preview's MP4; `version` (the dub's) keeps the browser off an older sound's file. */
+  previewUrl: (modId: number, id: number, version?: string | null) =>
+    `${BASE}${base(modId)}/${id}/preview.mp4${version ? `?v=${encodeURIComponent(version)}` : ''}`,
+  /**
+   * The URL of one phrase's synthesized take on its own, without the background.
+   * `version` (the take's) keeps the browser from replaying a take a redub replaced.
+   */
+  takeUrl: (modId: number, id: number, idx: number, version?: string | null) =>
+    `${BASE}${base(modId)}/${id}/takes/${idx}${version ? `?v=${encodeURIComponent(version)}` : ''}`,
   /** The URL the player streams one audio kind of a video from, or a slice of it. */
   audioUrl: (
     modId: number,

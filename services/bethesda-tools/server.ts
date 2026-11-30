@@ -13,6 +13,9 @@
  *                   under 64-bit Wine; see ffxanimRoute.ts)
  * POST /v1/binkmix  multipart trackIds, video, sound → the Bink 2 video with the
  *                   sound on every listed track (radvideo64.exe under 64-bit Wine)
+ * POST /v1/binkpreview  multipart video, sound → an H.264 MP4 of the video at up to
+ *                   720 lines with that sound, for the browser (BinkConv + FFmpeg,
+ *                   NVENC when the container has a GPU)
  * GET  /health
  */
 import { execFile } from 'node:child_process';
@@ -22,6 +25,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { createBinkMixHandler } from './binkMixRoute';
+import { createBinkPreviewHandler } from './binkPreviewRoute';
 import { createFaceFxServePool } from './faceFxServe';
 import { wineToolRunner } from './ffxanim';
 import { createStarfieldLipService } from './ffxanimRoute';
@@ -88,6 +92,16 @@ const binkMix = createBinkMixHandler({
   // A pass takes seconds (3.5 s per track on Fallout 4's intro); a pass that has not
   // returned in minutes is a dialog waiting for a click, and the caller retries.
   timeoutMs: Number.parseInt(process.env.BETHESDA_TOOLS_BINK_TIMEOUT_MS ?? '300000', 10),
+});
+const binkPreview = createBinkPreviewHandler({
+  wine: WINE,
+  exe: RADVIDEO_EXE,
+  env: wineEnv(BINK_PREFIX, 'win64'),
+  ffmpeg: FFMPEG,
+  ffprobe: process.env.FFPROBE_PATH ?? 'ffprobe',
+  // Each step of a preview: BinkConv decodes ~50 frames a second, so the longest
+  // cutscene (Fallout 4's intro, ~4,000 frames) takes under two minutes.
+  timeoutMs: Number.parseInt(process.env.BETHESDA_TOOLS_PREVIEW_TIMEOUT_MS ?? '900000', 10),
 });
 
 const pool = createWineSlotPool(WINEPREFIX_ROOT, WINE_SERVERS, PER_WINE);
@@ -292,6 +306,10 @@ const server = createServer((req, res) => {
   }
   if (req.method === 'POST' && url === '/v1/binkmix') {
     binkMix(req, res).catch(fail);
+    return;
+  }
+  if (req.method === 'POST' && url === '/v1/binkpreview') {
+    binkPreview(req, res).catch(fail);
     return;
   }
   sendJson(res, 404, { ok: false, error: 'not found' });

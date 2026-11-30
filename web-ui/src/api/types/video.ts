@@ -86,6 +86,8 @@ export type VideoPhraseInfo = {
   durationS: number | null;
   hasSpeech: boolean;
   hasDub: boolean;
+  /** The phrase has a synthesized take of its own (served without the background). */
+  hasTake: boolean;
   takeSimilarity: number | null;
   tempo: number | null;
   overrun: boolean;

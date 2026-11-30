@@ -1591,7 +1591,6 @@
       "empty": "No phrases yet — separate the video first.",
       "speaker": "Speaker",
       "untranslated": "not translated",
-      "similarity": "Voice similarity of the take",
       "tempo": "Sped up to fit the slot",
       "overrun": "too long"
     },
@@ -1659,6 +1658,14 @@
       "dubNeedsTranslation": "Translate the phrase first",
       "clearTitle": "Clear the translation; the take stays until the next dub",
       "playError": "Could not play the phrase"
+    },
+    "preview": {
+      "open": "Video",
+      "openTitle": "Watch the video with its dub (converted for the browser the first time)",
+      "title": "Video {{file}}",
+      "preparing": "Preparing the video for the browser…",
+      "preparingHint": "The Bink video is converted once per dub and kept; it opens at once after that. A long cutscene takes a couple of minutes.",
+      "failed": "Could not prepare the video"
     }
   },
   "vortex": {

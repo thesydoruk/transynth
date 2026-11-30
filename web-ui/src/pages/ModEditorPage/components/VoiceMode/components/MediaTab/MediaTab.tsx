@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useVoiceNavigatorWidth } from '../../hooks/useVoiceNavigatorWidth';
 import shell from '../../VoiceMode.module.scss';
@@ -5,6 +6,7 @@ import lv from '../VoiceLinesView/VoiceLinesView.module.scss';
 import { MediaNavigator } from './MediaNavigator';
 import { MediaPhraseRow } from './MediaPhraseRow';
 import { MediaPhrasesHeader } from './MediaPhrasesHeader';
+import { MediaVideoPreview } from './MediaVideoPreview';
 import { useMediaPhrases } from './useMediaPhrases';
 import { useMediaTab } from './useMediaTab';
 import s from './MediaTab.module.scss';
@@ -32,6 +34,7 @@ export const MediaTab = ({ gameId, modId, targetLang }: MediaTabProps) => {
     targetLang,
   });
   const { width, isResizing, startResize } = useVoiceNavigatorWidth();
+  const [videoOpen, setVideoOpen] = useState(false);
 
   if (!tab.isLoading && tab.assets.length === 0) {
     return (
@@ -85,6 +88,10 @@ export const MediaTab = ({ gameId, modId, targetLang }: MediaTabProps) => {
               asset={asset}
               tab={tab}
               phrases={phrases}
+              onOpenVideo={() => {
+                phrases.stopAudio();
+                setVideoOpen(true);
+              }}
             />
             {error && (
               <p
@@ -113,7 +120,6 @@ export const MediaTab = ({ gameId, modId, targetLang }: MediaTabProps) => {
                       <MediaPhraseRow
                         seg={seg}
                         hasSpeech={hasSpeech}
-                        hasDub={asset.dub_rel_path != null}
                         focused={id != null && phrases.cursor.focusedId === id}
                         editing={id != null && phrases.cursor.editingId === id}
                         saving={id != null && phrases.pendingIds.has(id)}
@@ -140,6 +146,10 @@ export const MediaTab = ({ gameId, modId, targetLang }: MediaTabProps) => {
           </>
         )}
       </section>
+
+      {videoOpen && asset && (
+        <MediaVideoPreview modId={modId} asset={asset} onClose={() => setVideoOpen(false)} />
+      )}
     </div>
   );
 };

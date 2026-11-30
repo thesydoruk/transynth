@@ -11,9 +11,12 @@
  *                                                  (409 while busy, without a dub or the
  *                                                  file, or when no tools host is up)
  *   GET  /api/mods/:id/video/:videoId/segments   — the phrases with their translations
+ *   GET  /api/mods/:id/video/:videoId/takes/:idx — one phrase's synthesized take on its own,
+ *                                                  without the background it is mixed over
  *   GET  /api/video-separate/:jobId, POST …/stop — job status and stop
  *   GET  /api/video-dub/:jobId, GET /api/video-pack/:jobId
  */
+import fs from 'node:fs';
 import type { FastifyInstance } from 'fastify';
 import { CONFIG } from '../../../config';
 import type { Tx } from '../../../db';
@@ -21,7 +24,7 @@ import { log } from '../../../logger';
 import { probeKindsHealthy } from '../../../services/kindHealth';
 import { readJobStatus, stopJobOfKind } from '../../../../worker/src/api/jobStatus';
 import { startBackgroundJob } from '../../../../worker/src/api/startBackgroundJob';
-import { videoFile } from '../../../video/audioStore';
+import { resolveVideoAudioPath, videoFile } from '../../../video/audioStore';
 import { getVideoAssetOfMod, setVideoAssetStatus } from '../../../video/db';
 import { parseDubScope } from '../../../video/dub';
 import { listVideoSegments } from '../../../video/segments';
@@ -147,6 +150,33 @@ export const registerModVideoJobRoutes = async (app: FastifyInstance, db: Tx) =>
       if (!asset) return reply.code(404).send({ error: 'Not found' });
       const tgtLang = req.query.tgtLang?.trim() || CONFIG.defaultTgtLang;
       return { segments: await listVideoSegments(db, asset.id, tgtLang) };
+    },
+  );
+
+  app.get<{ Params: VideoParams & { idx: string } }>(
+    '/api/mods/:id/video/:videoId/takes/:idx',
+    async (req, reply) => {
+      const pair = ids(req.params);
+      const idx = Number(req.params.idx);
+      if (!pair || !Number.isInteger(idx) || idx < 0) {
+        return reply.code(400).send({ error: 'Invalid id' });
+      }
+      const asset = await getVideoAssetOfMod(db, ...pair);
+      if (!asset) return reply.code(404).send({ error: 'Not found' });
+      const { rows } = await db.query<{ take_rel_path: string | null }>(
+        `SELECT take_rel_path FROM video_segments WHERE video_id = $1 AND idx = $2`,
+        [asset.id, idx],
+      );
+      const rel = rows[0]?.take_rel_path;
+      const file = rel ? resolveVideoAudioPath(rel) : null;
+      if (!file || !fs.existsSync(file)) {
+        return reply.code(404).send({ error: `Phrase #${idx} has no take yet` });
+      }
+      return reply
+        .header('Content-Type', 'audio/wav')
+        .header('Content-Length', String(fs.statSync(file).size))
+        .header('Content-Disposition', `inline; filename="take-${idx}.wav"`)
+        .send(fs.createReadStream(file));
     },
   );
 

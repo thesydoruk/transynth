@@ -1,2 +1,2 @@
 export { MediaTab } from './MediaTab';
-export { useGameHasMedia } from './useMediaTab';
+export { useGameHasMedia, useModHasVideos } from './useMediaTab';

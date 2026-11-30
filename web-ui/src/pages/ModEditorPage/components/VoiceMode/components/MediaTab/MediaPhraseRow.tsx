@@ -14,8 +14,6 @@ export interface MediaPhraseRowProps {
   seg: VideoSegment;
   /** The video has a speech track to slice the phrase from. */
   hasSpeech: boolean;
-  /** The video has a mixed dub to slice the phrase's take from. */
-  hasDub: boolean;
   focused: boolean;
   editing: boolean;
   saving: boolean;
@@ -36,7 +34,6 @@ export interface MediaPhraseRowProps {
 export const MediaPhraseRow = ({
   seg,
   hasSpeech,
-  hasDub,
   focused,
   editing,
   saving,
@@ -125,9 +122,7 @@ export const MediaPhraseRow = ({
         <div className={row.voice}>
           {hasSpeech &&
             play('speech', t('video.phrase.playSource'), t('video.phrase.playSourceTitle'))}
-          {hasTake &&
-            hasDub &&
-            play('dub', t('video.phrase.playDub'), t('video.phrase.playDubTitle'))}
+          {hasTake && play('dub', t('video.phrase.playDub'), t('video.phrase.playDubTitle'))}
           {hasTake && <VoiceSimilarityScore score={seg.take_similarity} />}
           {seg.tempo != null && seg.tempo > 1 && (
             <span className={s.tempo} title={t('video.segments.tempo')}>

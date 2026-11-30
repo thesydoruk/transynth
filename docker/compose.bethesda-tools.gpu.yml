@@ -1,0 +1,20 @@
+# Optional: a GPU for the embedded bethesda-tools, so video previews encode on
+# NVENC instead of libx264. Load it after docker-compose.yml, e.g. in a fleet
+# entry's `compose.files`, or with
+#   docker compose -f docker-compose.yml -f docker/compose.bethesda-tools.gpu.yml …
+# BETHESDA_TOOLS_GPU_DEVICE picks the card (nvidia-smi index). One 720p stream at
+# a time needs a few hundred MB of VRAM and the encoder block, not the CUDA cores,
+# so it sits beside whatever else the card runs. Without this file the previews
+# still work, on the CPU.
+services:
+  bethesda-tools:
+    environment:
+      # NVENC lives in the driver's video libraries, which the toolkit mounts only on request.
+      NVIDIA_DRIVER_CAPABILITIES: compute,video,utility
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ['${BETHESDA_TOOLS_GPU_DEVICE:-0}']
+              capabilities: [gpu]

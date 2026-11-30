@@ -7,6 +7,7 @@ import {
 } from '../../../../../../components/CircularProgressButton';
 import { routes } from '../../../../../../routes';
 import { ProgressPill } from '../../../DialogsMode/components/ProgressPill';
+import row from '../VoiceLinesView/VoiceLineRow.module.scss';
 import lv from '../VoiceLinesView/VoiceLinesView.module.scss';
 import { MEDIA_PHRASE_FILTERS, formatDuration, formatMiB } from './mediaPhrases';
 import { MediaPlayButton } from './MediaPlayButton';
@@ -25,6 +26,8 @@ export interface MediaPhrasesHeaderProps {
   asset: VideoAsset;
   tab: MediaTabState;
   phrases: MediaPhrases;
+  /** Open the video itself in a popup (its preview is converted on first use). */
+  onOpenVideo: () => void;
 }
 
 const STATUS_CLASS: Record<string, string> = {
@@ -40,6 +43,7 @@ export const MediaPhrasesHeader = ({
   asset,
   tab,
   phrases,
+  onOpenVideo,
 }: MediaPhrasesHeaderProps) => {
   const { t } = useTranslation();
   const job = asset.job;
@@ -208,6 +212,19 @@ export const MediaPhrasesHeader = ({
             title={t('video.audio.dub')}
             onPlay={() => phrases.playWhole('dub')}
           />
+        )}
+        {asset.audio_rel_path && (
+          <button
+            type="button"
+            className={row.voiceButton}
+            onClick={onOpenVideo}
+            title={t('video.preview.openTitle')}
+          >
+            <span className={row.voiceGlyph} aria-hidden>
+              ▣
+            </span>
+            {t('video.preview.open')}
+          </button>
         )}
         <span className={lv.headerSpacer} />
         <Link to={routes.mod(gameId, modId, { signature: 'VIDEO' })} className={s.stringsLink}>

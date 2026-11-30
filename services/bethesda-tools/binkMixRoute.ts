@@ -21,7 +21,7 @@ import {
 type Parts = { trackIds: number[] | null; video: string | null; sound: string | null };
 
 /** Save the request's files into `dir`; fields other than `trackIds` are ignored. */
-const readParts = (req: IncomingMessage, dir: string): Promise<Parts> =>
+export const readParts = (req: IncomingMessage, dir: string): Promise<Parts> =>
   new Promise((resolve, reject) => {
     const contentType = req.headers['content-type'];
     if (!contentType?.startsWith('multipart/form-data')) {
@@ -52,7 +52,7 @@ const readParts = (req: IncomingMessage, dir: string): Promise<Parts> =>
     req.pipe(bb);
   });
 
-const sendJson = (res: ServerResponse, status: number, body: unknown): void => {
+export const sendJson = (res: ServerResponse, status: number, body: unknown): void => {
   const payload = JSON.stringify(body);
   res.writeHead(status, {
     'content-type': 'application/json',

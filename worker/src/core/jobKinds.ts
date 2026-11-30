@@ -52,6 +52,8 @@ export const JOB_KIND_SPECS: Record<JobKind, JobKindSpec> = {
   // BinkMix in bethesda-tools: CPU work, and `tools` is an extra it waits for itself (as
   // voice jobs do), not demand — the whole cpu queue would otherwise count towards it.
   'video-pack': { queue: 'cpu', needs: [] },
+  // The browser preview of a cutscene: BinkConv + H.264 in bethesda-tools, like a pack.
+  'video-preview': { queue: 'cpu', needs: [] },
 };
 
 const jobKindSpec = (kind: JobKind): JobKindSpec => {

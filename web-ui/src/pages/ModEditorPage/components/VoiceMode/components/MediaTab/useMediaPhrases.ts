@@ -10,7 +10,6 @@ import { useVoiceKeyboard } from '../../hooks/useVoiceKeyboard';
 import {
   isUntranslatedPhrase,
   mediaPhraseCounts,
-  phraseDubRanges,
   selectVisiblePhrases,
   type MediaPhraseFilter,
 } from './mediaPhrases';
@@ -45,10 +44,6 @@ export const useMediaPhrases = ({ modId, asset, segments, segmentsKey, targetLan
     [segments, filter, find],
   );
   const counts = useMemo(() => mediaPhraseCounts(segments), [segments]);
-  const ranges = useMemo(
-    () => phraseDubRanges(segments, asset?.duration_s ?? null),
-    [segments, asset?.duration_s],
-  );
   const view = useMemo(() => {
     const editable = visible.filter((seg) => seg.string_id != null);
     return {
@@ -63,14 +58,15 @@ export const useMediaPhrases = ({ modId, asset, segments, segmentsKey, targetLan
   const playPhrase = useCallback(
     (seg: VideoSegment, kind: PhraseTrack) => {
       if (!asset) return;
-      const range = kind === 'speech' ? { from: seg.start_s, to: seg.end_s } : ranges.get(seg.id);
-      play(
-        phraseTrackKey(kind, seg),
-        api.video.audioUrl(modId, asset.id, kind, range),
-        t('video.phrase.playError'),
-      );
+      // The phrase as the actor spoke it is a slice of the speech track; the dub is
+      // the phrase's own take, not a slice of the mix, so no background sounds under it.
+      const url =
+        kind === 'speech'
+          ? api.video.audioUrl(modId, asset.id, 'speech', { from: seg.start_s, to: seg.end_s })
+          : api.video.takeUrl(modId, asset.id, seg.idx, seg.take_version);
+      play(phraseTrackKey(kind, seg), url, t('video.phrase.playError'));
     },
-    [asset, modId, play, ranges, t],
+    [asset, modId, play, t],
   );
   const playWhole = (kind: 'source' | 'dub') => {
     if (asset)
@@ -137,7 +133,7 @@ export const useMediaPhrases = ({ modId, asset, segments, segmentsKey, targetLan
     edit: () => cursor.edit(),
     playVoice: () => {
       const seg = cursor.focusedId === null ? undefined : view.byId.get(cursor.focusedId);
-      if (seg) playPhrase(seg, seg.take_rel_path && asset?.dub_rel_path ? 'dub' : 'speech');
+      if (seg) playPhrase(seg, seg.take_rel_path ? 'dub' : 'speech');
     },
     clearFocus: () => cursor.focus(null),
     isEditing: cursor.editingId !== null,
@@ -159,6 +155,7 @@ export const useMediaPhrases = ({ modId, asset, segments, segmentsKey, targetLan
     loadingTrack: track.loadingKey,
     playPhrase,
     playWhole,
+    stopAudio: track.stop,
     commit,
     clear,
   };

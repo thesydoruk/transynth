@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import i18n from 'i18next';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../../../../i18n';
 
 const intro = {
@@ -62,6 +62,10 @@ describe('MediaTab', () => {
     await i18n.changeLanguage('en');
     // jsdom has no layout; a focused phrase scrolls itself into view.
     Element.prototype.scrollIntoView = vi.fn();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
   });
   beforeEach(() => {
     vi.resetModules();
@@ -144,5 +148,43 @@ describe('MediaTab', () => {
     expect(screen.getByRole('textbox', { name: '' })).toHaveValue(
       'Війна. Війна ніколи не змінюється.',
     );
+  });
+
+  it("plays the phrase's own take, not a slice of the mix, and opens the video", async () => {
+    const { api } = await import('../../../../../api');
+    vi.spyOn(api.video, 'list').mockResolvedValue({
+      assets: [
+        {
+          ...intro,
+          status: 'dubbed',
+          dub_rel_path: 'assets/1/dub_uk.wav',
+          dub_version: 'v1',
+          phrases: { total: 1, translated: 1, takes: 1, overrun: 0 },
+        },
+      ],
+      services: { tts: true, tools: true },
+    });
+    vi.spyOn(api.video, 'segments').mockResolvedValue({ segments: [phrase] });
+    const preview = vi.spyOn(api.video, 'preview').mockResolvedValue({ ready: true });
+    // The player loads the URL and plays on `canplay`, which jsdom never fires.
+    const played: string[] = [];
+    vi.spyOn(window.HTMLMediaElement.prototype, 'load').mockImplementation(function (
+      this: HTMLMediaElement,
+    ) {
+      if (this.src) played.push(this.src);
+    });
+    // jsdom has no media playback; opening the video stops the phrase player first.
+    vi.spyOn(window.HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+    await renderTab();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Listen to the dub of this phrase' }),
+    );
+    expect(played.at(-1) ?? '').toMatch(/\/api\/mods\/33\/video\/1\/takes\/0\?v=v1$/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Video' }));
+    const video = await screen.findByLabelText('Video Intro_ru.bk2');
+    expect(preview).toHaveBeenCalledWith(33, 1);
+    expect(video).toHaveAttribute('src', expect.stringMatching(/\/video\/1\/preview\.mp4\?v=v1$/));
   });
 });

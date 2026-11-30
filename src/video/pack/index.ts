@@ -31,23 +31,29 @@ export type PackVideoOutcome = { packedRelPath: string; dubVersion: string; byte
  * pass on each host hung until the timeout and the retry went through in seconds,
  * so a transport error or a timeout is not the end of the job.
  */
-const poolMix = async (req: BinkMixRequest): Promise<number> => {
+export const runOnToolsPool = async <T>(
+  label: string,
+  call: (host: string) => Promise<T>,
+): Promise<T> => {
   const tools = servicePool('tools');
   if (tools.hosts().length === 0) {
     throw new Error('No bethesda-tools instance: none in the fleet and BETHESDA_TOOLS_URL unset');
   }
   await ensureDependencyHealthy('tools');
   try {
-    return await tools.run((host) => binkMixViaRemote(host, req));
+    return await tools.run(call);
   } catch (err) {
     if (!isRetryableMixError(err)) throw err;
     log.warn(
-      `BinkMix failed once (${err instanceof Error ? err.message : String(err)}); trying again`,
+      `${label} failed once (${err instanceof Error ? err.message : String(err)}); trying again`,
     );
     await ensureDependencyHealthy('tools');
-    return tools.run((host) => binkMixViaRemote(host, req));
+    return tools.run(call);
   }
 };
+
+const poolMix = (req: BinkMixRequest): Promise<number> =>
+  runOnToolsPool('BinkMix', (host) => binkMixViaRemote(host, req));
 
 /** A hung or unreachable host, not a refused request (a 4xx names what is wrong with the input). */
 export const isRetryableMixError = (err: unknown): boolean => {

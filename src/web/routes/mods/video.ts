@@ -131,6 +131,7 @@ export const registerModVideoRoutes = async (app: FastifyInstance, db: Tx) => {
         duration_s: number | null;
         has_speech: boolean;
         has_dub: boolean;
+        has_take: boolean;
         take_similarity: number | null;
         tempo: number | null;
         overrun: boolean;
@@ -141,6 +142,7 @@ export const registerModVideoRoutes = async (app: FastifyInstance, db: Tx) => {
                 a.duration_s,
                 a.status NOT IN ('registered', 'uploaded', 'separating') AS has_speech,
                 a.dub_rel_path IS NOT NULL AS has_dub,
+                v.take_rel_path IS NOT NULL AS has_take,
                 v.take_similarity, v.tempo, v.overrun
            FROM video_segments v
            JOIN video_assets a ON a.id = v.video_id
@@ -160,6 +162,7 @@ export const registerModVideoRoutes = async (app: FastifyInstance, db: Tx) => {
         durationS: row.duration_s,
         hasSpeech: row.has_speech,
         hasDub: row.has_dub,
+        hasTake: row.has_take,
         takeSimilarity: row.take_similarity,
         tempo: row.tempo,
         overrun: row.overrun,

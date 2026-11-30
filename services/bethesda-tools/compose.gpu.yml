@@ -1,0 +1,16 @@
+# Optional: a GPU for a standalone bethesda-tools host, so video previews encode on
+# NVENC instead of libx264: `docker compose -f compose.yml -f compose.gpu.yml up -d`
+# (or COMPOSE_FILE=compose.yml:compose.gpu.yml in this folder's .env). One 720p
+# stream at a time needs a few hundred MB of VRAM and the encoder block, so it sits
+# beside whatever else the card runs. See docker/compose.bethesda-tools.gpu.yml.
+services:
+  bethesda-tools:
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,video,utility
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ['${BETHESDA_TOOLS_GPU_DEVICE:-0}']
+              capabilities: [gpu]

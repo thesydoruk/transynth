@@ -77,17 +77,29 @@ earlier version brought that nothing carries from is read again on the spot.
 
 ## Where it lives in the UI
 
-The mod editor's **Voice** mode has two tabs: **Characters** (lines by speaker, as before)
-and **Media** — the mod's videos: length, tracks, state, a player (the original narration,
-or the dub once it exists) and the buttons. The tab shows only for a game with videos. A
-button is disabled while the host it needs (`separate`/`asr` for separation, `tts` for the
-dub, `tools` for writing it into the video) is down, or while the video is busy with
-another job.
+The mod editor's **Voice** mode has two tabs for a mod with videos: **Characters** (lines by
+speaker) and **Media**. A mod without videos has no tabs, only the characters. **Media** is
+laid out like **Characters**: the videos in a list on the left (search, ↑↓, length, a pulse
+while a job runs, how many phrases have a take), the picked video's phrases on the right.
+The video's header holds the ♫ button with its actions (dub the changed or all phrases,
+separate again, refresh the tracks, write into the video; an action whose host is down says
+which), a progress bar and a stop for the running job, the "Untranslated", "No take" and
+"Too long" filters and a search, players for the whole original narration and the dubbed
+track, and a **Video** button.
 
-Clicking a video's name opens its phrases: time, speaker, source, translation with its
-status, a player for the phrase itself (a slice of the speech track) and, after a dub, the
-take's voice similarity, its speed-up, an "overrun" mark and a player for that phrase's dub.
-"Open the VIDEO strings" leads to the strings grid filtered by signature.
+**Video** opens the video in a popup with the dub (the original narration before the first
+dub). Browsers play no Bink and FFmpeg cannot decode a Bink 2 picture, so the first viewing
+of each dub starts a `video-preview` job: bethesda-tools has RAD's BinkConv write the frames
+at up to 720 lines and encodes H.264 (quality 23, the fastest preset; NVENC when the
+container has a GPU — `docker/compose.bethesda-tools.gpu.yml` — libx264 otherwise). The MP4
+is kept as `assets/<id>/preview-<dub>.mp4`; a new dub makes a new file and removes the old.
+
+Each phrase is a card like a character's line: index and time, speaker, translation status,
+▶ phrase (a slice of the speech track) and ▶ dub — the synthesized take on its own, without
+the background it is mixed over; voice similarity, speed-up, an "overrun" mark. The
+translation is edited in the card with the characters' hotkeys; "Redub" synthesizes this
+phrase's take alone and remixes the dub. "Open the VIDEO strings" leads to the strings grid
+filtered by signature.
 
 In the strings grid the phrases are **`VIDEO`** records: the key in the path
 (`VIDEO\<video>\<index>`), no FormID, EDID `<video>#<index>` — the shape MCM text has. The
