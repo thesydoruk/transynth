@@ -1,32 +1,112 @@
-/* ── MediaTab — the videos of a mod inside the voice editor ─────────────── */
+/* ── MediaTab — the videos of a mod, in the layout of the characters tab ─── */
+/* The panes, rows and cards come from VoiceMode, VoiceNavigator and VoiceLinesView;  */
+/* this file holds only what a video has and a speaker does not.                     */
 
-.tab {
+/* A navigator row fills its slot, as in the virtualized speaker list. */
+.videoSlot {
+  height: 52px;
+}
+
+.rowStatus {
+  font-size: 10.5px;
+  color: var(--text-faint);
+}
+
+.rowStatusError {
+  composes: rowStatus;
+  color: var(--danger);
+}
+
+.phraseSlot {
+  padding-bottom: 4px;
+}
+
+.badge {
+  flex-shrink: 0;
+  padding: 0 6px;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 8px;
+}
+
+.statusMuted {
+  composes: badge;
+  color: var(--text-muted);
+  background: hsl(0 0% 50% / 0.22);
+}
+
+.statusOk {
+  composes: badge;
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 20%, transparent);
+}
+
+.statusError {
+  composes: badge;
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+}
+
+/* The diarization label: which voice of the narration the phrase is. */
+.speaker {
+  composes: badge;
+  font-family: var(--font-mono, monospace);
+  font-weight: 500;
+  color: hsl(210 80% 74%);
+  background: hsl(210 45% 24% / 0.55);
+}
+
+.tempo {
+  composes: badge;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  cursor: help;
+}
+
+.overrun {
+  composes: badge;
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+}
+
+.trackRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.stringsLink {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--text-bright);
+    text-decoration: underline;
+  }
+}
+
+/* ── No videos yet ─────────────────────────────────────────────────────── */
+
+.emptyWrap {
   flex: 1;
   min-height: 0;
   overflow: auto;
   padding: 16px 20px;
 }
 
-.panel {
+.emptyPanel {
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 14px 16px;
 }
 
-.panelTitle {
+.emptyTitle {
   font-size: 15px;
   margin: 0;
-}
-
-.mono {
-  font-family: var(--font-mono, monospace);
-  font-size: 12px;
-}
-
-.muted {
-  color: var(--text-dim);
-  font-size: 13px;
 }
 
 .hint {
@@ -42,127 +122,4 @@
   padding: 8px 10px;
   font-size: 12px;
   overflow-x: auto;
-}
-
-.badge {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 10px;
-  font-size: 12px;
-}
-
-.badgeOk {
-  composes: badge;
-  background: color-mix(in srgb, var(--ok) 20%, transparent);
-  color: var(--ok);
-}
-
-.badgeError {
-  composes: badge;
-  background: var(--bg-card);
-  border: 1px solid var(--danger);
-  color: var(--danger);
-}
-
-.badgeInfo {
-  composes: badge;
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--accent);
-}
-
-.badgeMuted {
-  composes: badge;
-  background: var(--bg-input);
-  color: var(--text-dim);
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-
-  th,
-  td {
-    text-align: left;
-    padding: 6px;
-    border-bottom: 1px solid var(--border);
-    vertical-align: middle;
-  }
-
-  th {
-    color: var(--text-dim);
-    font-weight: 500;
-  }
-}
-
-/* Six columns do not fit a phone: the table scrolls inside the panel, the page never does. */
-.tableWrap {
-  overflow-x: auto;
-}
-
-.player {
-  height: 32px;
-  max-width: 260px;
-  width: 100%;
-}
-
-.playerSmall {
-  display: block;
-  height: 28px;
-  max-width: 180px;
-  width: 100%;
-  margin-top: 2px;
-}
-
-.panelHead {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
-}
-
-.rowSelected td {
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
-}
-
-.linkButton {
-  background: none;
-  border: none;
-  color: var(--accent);
-  cursor: pointer;
-  padding: 0;
-  font: inherit;
-  text-decoration: underline;
-}
-
-.panel + .panel {
-  margin-top: 16px;
-}
-
-.errorText {
-  color: var(--danger);
-  font-size: 12px;
-}
-
-.errorBar {
-  border: 1px solid var(--danger);
-  color: var(--danger);
-  border-radius: 6px;
-  padding: 8px 12px;
-  margin-bottom: 12px;
-  font-size: 13px;
-}
-
-.btnGhost {
-  color: var(--text-dim);
-  font-size: 13px;
-  text-decoration: none;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-
-  &:hover {
-    color: var(--text);
-  }
 }

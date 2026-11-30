@@ -164,6 +164,7 @@ export const VoiceMode = ({
     },
     clearFocus: () => cursor.focus(null),
     isEditing: cursor.editingId !== null,
+    disabled: activeTab === 'media',
   });
 
   useEffect(() => {
@@ -213,7 +214,7 @@ export const VoiceMode = ({
     return (
       <div className={styles.shell}>
         {tabs}
-        <MediaTab gameId={gameId} modId={modId} />
+        <MediaTab gameId={gameId} modId={modId} targetLang={targetLang} />
       </div>
     );
   }

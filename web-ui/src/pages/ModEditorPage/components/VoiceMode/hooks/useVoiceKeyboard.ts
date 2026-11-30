@@ -7,6 +7,8 @@ export interface VoiceKeyboardConfig {
   playVoice: () => void;
   clearFocus: () => void;
   isEditing: boolean;
+  /** The list is not on screen (another tab is open): its hotkeys stay quiet. */
+  disabled?: boolean;
 }
 
 /** Global hotkeys for the voice line list (mirrors the dialogs transcript). */
@@ -17,6 +19,7 @@ export const useVoiceKeyboard = (config: VoiceKeyboardConfig): void => {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const c = ref.current;
+      if (c.disabled) return;
       const tag = (event.target as HTMLElement | null)?.tagName;
       const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 

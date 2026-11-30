@@ -1,212 +1,145 @@
 import { useTranslation } from 'react-i18next';
-import { api } from '../../../../../../api';
-import { Button } from '../../../../../../components/Button';
-import { formatDuration, formatMiB, playableKind, useMediaTab } from './useMediaTab';
-import { MediaSegmentsPanel } from './MediaSegmentsPanel';
+import { useVoiceNavigatorWidth } from '../../hooks/useVoiceNavigatorWidth';
+import shell from '../../VoiceMode.module.scss';
+import lv from '../VoiceLinesView/VoiceLinesView.module.scss';
+import { MediaNavigator } from './MediaNavigator';
+import { MediaPhraseRow } from './MediaPhraseRow';
+import { MediaPhrasesHeader } from './MediaPhrasesHeader';
+import { useMediaPhrases } from './useMediaPhrases';
+import { useMediaTab } from './useMediaTab';
 import s from './MediaTab.module.scss';
-
-const STATUS_CLASS: Record<string, string> = {
-  registered: 'badgeMuted',
-  uploaded: 'badgeInfo',
-  separating: 'badgeInfo',
-  separated: 'badgeInfo',
-  dubbing: 'badgeInfo',
-  dubbed: 'badgeOk',
-  packing: 'badgeInfo',
-  packed: 'badgeOk',
-  error: 'badgeError',
-};
-
-/** A video that was separated once is offered the run again, not the first one. */
-const RESEPARATE_STATUSES = new Set([
-  'separated',
-  'dubbing',
-  'dubbed',
-  'packing',
-  'packed',
-  'error',
-]);
 
 export interface MediaTabProps {
   gameId: string;
   modId: number;
+  targetLang: string;
 }
 
 /**
- * The mod's cutscene videos: the audio the agent uploaded, how far the dub
- * got, the buttons that move it on, and the phrases of the selected video.
+ * The mod's cutscene videos in the layout of the characters tab: the videos
+ * in a navigator on the left, the phrases of the picked one on the right —
+ * each with its players, its take and an inline-editable translation.
  */
-export const MediaTab = ({ gameId, modId }: MediaTabProps) => {
+export const MediaTab = ({ gameId, modId, targetLang }: MediaTabProps) => {
   const { t } = useTranslation();
-  const p = useMediaTab(modId);
+  const tab = useMediaTab(modId, targetLang);
+  const asset = tab.selected;
+  const phrases = useMediaPhrases({
+    modId,
+    asset,
+    segments: tab.segments,
+    segmentsKey: tab.segmentsKey,
+    targetLang,
+  });
+  const { width, isResizing, startResize } = useVoiceNavigatorWidth();
 
-  return (
-    <div className={s.tab}>
-      {p.error && (
-        <div className={s.errorBar} role="alert">
-          {p.error}
-          <button type="button" className={s.linkButton} onClick={p.clearError}>
-            {t('common.cancel')}
-          </button>
-        </div>
-      )}
-
-      {p.isLoading ? (
-        <p className={s.muted}>{t('common.loading')}</p>
-      ) : p.assets.length === 0 ? (
-        <section className={s.panel}>
-          <h2 className={s.panelTitle}>{t('video.empty.title')}</h2>
+  if (!tab.isLoading && tab.assets.length === 0) {
+    return (
+      <div className={s.emptyWrap}>
+        {tab.error && <p className={lv.error}>{tab.error}</p>}
+        <section className={s.emptyPanel}>
+          <h2 className={s.emptyTitle}>{t('video.empty.title')}</h2>
           <p className={s.hint}>{t('video.empty.body')}</p>
           <pre className={s.code}>{t('video.empty.config')}</pre>
         </section>
-      ) : (
-        <section className={s.panel}>
-          <div className={s.tableWrap}>
-            <table className={s.table}>
-              <thead>
-                <tr>
-                  <th>{t('video.columns.file')}</th>
-                  <th>{t('video.columns.duration')}</th>
-                  <th>{t('video.columns.tracks')}</th>
-                  <th>{t('video.columns.status')}</th>
-                  <th>{t('video.columns.audio')}</th>
-                  <th>{t('video.columns.actions')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {p.assets.map((asset) => {
-                  const kind = playableKind(asset);
-                  const gate = p.canSeparate(asset);
-                  const dubGate = p.canDub(asset);
-                  const packGate = p.canPack(asset);
-                  return (
-                    <tr key={asset.id} className={asset.id === p.selected?.id ? s.rowSelected : ''}>
-                      <td>
-                        <button
-                          type="button"
-                          className={s.linkButton}
-                          onClick={() => p.select(asset.id === p.selected?.id ? null : asset.id)}
-                        >
-                          <span className={s.mono}>{asset.file_name}</span>
-                        </button>
-                        <span className={s.muted}> · {formatMiB(asset.byte_size)}</span>
-                      </td>
-                      <td>{formatDuration(asset.duration_s)}</td>
-                      <td>
-                        {t('video.tracks', {
-                          count: asset.track_ids.length,
-                          source: asset.source_track_id ?? '—',
-                        })}
-                      </td>
-                      <td>
-                        <span className={s[STATUS_CLASS[asset.status] ?? 'badgeMuted']}>
-                          {t(`video.status.${asset.status}`, { defaultValue: asset.status })}
-                        </span>
-                        {asset.error && <div className={s.errorText}>{asset.error}</div>}
-                      </td>
-                      <td>
-                        {kind ? (
-                          <audio
-                            controls
-                            preload="none"
-                            className={s.player}
-                            src={api.video.audioUrl(modId, asset.id, kind)}
-                            aria-label={t(`video.audio.${kind}`)}
-                          />
-                        ) : (
-                          <span className={s.muted}>{t('video.audio.none')}</span>
-                        )}
-                      </td>
-                      <td>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          disabled={!gate.ok}
-                          title={
-                            gate.missing
-                              ? t('video.needsHost', { service: gate.missing.toUpperCase() })
-                              : undefined
-                          }
-                          onClick={() => p.separate(asset.id)}
-                        >
-                          {t(
-                            RESEPARATE_STATUSES.has(asset.status)
-                              ? 'video.actions.reseparate'
-                              : 'video.actions.separate',
-                          )}
-                        </Button>{' '}
-                        {RESEPARATE_STATUSES.has(asset.status) && (
-                          <>
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              disabled={!gate.ok}
-                              title={
-                                gate.missing
-                                  ? t('video.needsHost', {
-                                      service: gate.missing.toUpperCase(),
-                                    })
-                                  : t('video.actions.refreshTracksHint')
-                              }
-                              onClick={() => p.separate(asset.id, true)}
-                            >
-                              {t('video.actions.refreshTracks')}
-                            </Button>{' '}
-                          </>
-                        )}
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          disabled={!dubGate.ok}
-                          title={
-                            dubGate.missing
-                              ? t('video.needsHost', { service: dubGate.missing.toUpperCase() })
-                              : undefined
-                          }
-                          onClick={() => p.dub(asset.id)}
-                        >
-                          {t(asset.dub_rel_path ? 'video.actions.redub' : 'video.actions.dub')}
-                        </Button>
-                        {packGate.show && (
-                          <>
-                            {' '}
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              disabled={!packGate.ok}
-                              title={
-                                packGate.missing
-                                  ? t('video.needsHost', {
-                                      service: packGate.missing.toUpperCase(),
-                                    })
-                                  : undefined
-                              }
-                              onClick={() => p.pack(asset.id)}
-                            >
-                              {t('video.actions.pack')}
-                            </Button>
-                          </>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
+      </div>
+    );
+  }
 
-      {p.selected && (
-        <MediaSegmentsPanel
-          gameId={gameId}
-          modId={modId}
-          asset={p.selected}
-          segments={p.segments}
-          loading={p.segmentsLoading}
-          onClose={() => p.select(null)}
+  const error = tab.error ?? phrases.error;
+  const hasSpeech = asset != null && !['registered', 'uploaded'].includes(asset.status);
+  const canDub = asset != null && tab.canDub(asset).ok;
+
+  return (
+    <div className={shell.root}>
+      <div className={shell.navigatorPane} style={{ width }}>
+        <MediaNavigator
+          videos={tab.visible}
+          totalCount={tab.assets.length}
+          activeId={asset?.id ?? null}
+          search={tab.search}
+          onSearchChange={tab.setSearch}
+          onSelect={tab.select}
+          onStep={tab.stepVideo}
+          isLoading={tab.isLoading}
         />
-      )}
+      </div>
+
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        className={`${shell.divider} ${isResizing ? shell.dividerActive : ''}`}
+        onMouseDown={startResize}
+      />
+
+      <section className={lv.panel}>
+        {!asset ? (
+          <p className={lv.placeholder}>
+            {tab.isLoading ? t('common.loading') : t('video.phrases.select')}
+          </p>
+        ) : (
+          <>
+            <MediaPhrasesHeader
+              gameId={gameId}
+              modId={modId}
+              asset={asset}
+              tab={tab}
+              phrases={phrases}
+            />
+            {error && (
+              <p
+                className={lv.error}
+                role="alert"
+                onClick={() => {
+                  tab.clearError();
+                  phrases.dismissError();
+                }}
+              >
+                {error}
+              </p>
+            )}
+            <div className={lv.stream}>
+              {tab.segmentsLoading ? (
+                <p className={lv.placeholder}>{t('common.loading')}</p>
+              ) : tab.segments.length === 0 ? (
+                <p className={lv.placeholder}>{t('video.segments.empty')}</p>
+              ) : phrases.visible.length === 0 ? (
+                <p className={lv.placeholder}>{t('video.phrases.noMatch')}</p>
+              ) : (
+                phrases.visible.map((seg) => {
+                  const id = seg.string_id;
+                  return (
+                    <div key={seg.id} className={s.phraseSlot}>
+                      <MediaPhraseRow
+                        seg={seg}
+                        hasSpeech={hasSpeech}
+                        hasDub={asset.dub_rel_path != null}
+                        focused={id != null && phrases.cursor.focusedId === id}
+                        editing={id != null && phrases.cursor.editingId === id}
+                        saving={id != null && phrases.pendingIds.has(id)}
+                        canDub={canDub}
+                        playingTrack={phrases.playingTrack}
+                        loadingTrack={phrases.loadingTrack}
+                        onPlay={phrases.playPhrase}
+                        onFocus={() => id != null && phrases.cursor.focus(id)}
+                        onEdit={() => id != null && phrases.cursor.edit(id)}
+                        onCancel={phrases.cursor.closeEditor}
+                        onCommit={(text, advance) => phrases.commit(seg, text, advance)}
+                        onClear={() => {
+                          phrases.clear(seg);
+                          phrases.cursor.closeEditor();
+                        }}
+                        onDub={() => tab.dub(asset.id, `segment:${seg.idx}`)}
+                      />
+                    </div>
+                  );
+                })
+              )}
+            </div>
+            <footer className={lv.hints}>{t('video.phrases.hotkeyHint')}</footer>
+          </>
+        )}
+      </section>
     </div>
   );
 };

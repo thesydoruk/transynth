@@ -132,6 +132,36 @@ export const replaceVideoSegments = async (
   );
 };
 
+/** How far the phrases of one video got: translated, with a take, with a take too long. */
+export type VideoPhraseCounts = {
+  total: number;
+  translated: number;
+  takes: number;
+  overrun: number;
+};
+
+/** The phrase counts of every video of a mod that has phrases, by video id. */
+export const countVideoPhrases = async (
+  db: Tx,
+  modId: number,
+  tgtLang: string,
+): Promise<Map<number, VideoPhraseCounts>> => {
+  const { rows } = await db.query<VideoPhraseCounts & { video_id: number }>(
+    `SELECT v.video_id,
+            COUNT(*)::int AS total,
+            COUNT(*) FILTER (WHERE NULLIF(btrim(t.text), '') IS NOT NULL)::int AS translated,
+            COUNT(v.take_rel_path)::int AS takes,
+            COUNT(*) FILTER (WHERE v.overrun)::int AS overrun
+       FROM video_segments v
+       JOIN video_assets a ON a.id = v.video_id
+       LEFT JOIN translations t ON t.src_string_id = v.string_id AND t.target_lang = $2
+      WHERE a.mod_id = $1
+      GROUP BY v.video_id`,
+    [modId, tgtLang],
+  );
+  return new Map(rows.map(({ video_id, ...counts }) => [video_id, counts]));
+};
+
 export const listVideoSegments = async (
   db: Tx,
   videoId: number,

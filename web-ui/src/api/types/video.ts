@@ -28,6 +28,26 @@ export type VideoAsset = {
   error: string | null;
   created_at: string;
   updated_at: string;
+  /** How far the video's phrases got; zeros before the first separation. */
+  phrases: VideoPhraseCounts;
+  /** The job the video is going through right now, if any. */
+  job: VideoRunningJob | null;
+};
+
+export type VideoPhraseCounts = {
+  total: number;
+  translated: number;
+  takes: number;
+  overrun: number;
+};
+
+export type VideoRunningJob = {
+  jobId: number;
+  kind: 'separate' | 'dub' | 'pack';
+  /** `queued`, then the handler's own stage (`synthesizing`, `fitting`, `mixing`, …). */
+  stage: string | null;
+  done: number;
+  total: number;
 };
 
 export type VideoAudioKind = 'source' | 'speech' | 'background' | 'dub';

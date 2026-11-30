@@ -1,110 +1,146 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../../../../api';
-import type { VideoAsset } from '../../../../../../api';
+import type { VideoAsset, VideoRunningJob } from '../../../../../../api';
 
 const BUSY = new Set(['separating', 'dubbing', 'packing']);
 
 /** Statuses from which a (re)separation may start. */
 const SEPARATABLE = new Set(['uploaded', 'separated', 'dubbed', 'packed', 'error']);
+/** A video that was separated once is offered the run again, and the tracks-only run. */
+export const RESEPARATE_STATUSES = new Set([
+  'separated',
+  'dubbing',
+  'dubbed',
+  'packing',
+  'packed',
+  'error',
+]);
 /** Statuses from which a dub may start: the speech track exists. */
 const DUBBABLE = new Set(['separated', 'dubbed', 'packed', 'error']);
 /** A dub that is not in the video yet (a pack failed, or the file arrived after the dub). */
 const PACKABLE = new Set(['dubbed', 'error']);
 
-export const videoAssetsQueryKey = (modId: number) => ['video-assets', modId] as const;
+/** Whether an action may start, and which host it waits for when one is down. */
+export type MediaGate = { ok: boolean; missing: string | null };
 
-/** The cutscene videos of a mod; polls faster while a job runs on one of them. */
-export const useMediaTab = (modId: number) => {
+export const isBusyVideo = (asset: VideoAsset): boolean => BUSY.has(asset.status);
+
+/**
+ * The cutscene videos of a mod: the one picked in the navigator, its phrases,
+ * and the jobs that move a video on. Polls faster while a job runs.
+ */
+export const useMediaTab = (modId: number, targetLang: string) => {
   const qc = useQueryClient();
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [search, setSearch] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const list = useQuery({
-    queryKey: videoAssetsQueryKey(modId),
-    queryFn: () => api.video.list(modId),
-    refetchInterval: (query) =>
-      query.state.data?.assets.some((a) => BUSY.has(a.status)) ? 5000 : 30000,
+    queryKey: ['video-assets', modId, targetLang],
+    queryFn: () => api.video.list(modId, targetLang),
+    refetchInterval: (query) => (query.state.data?.assets.some(isBusyVideo) ? 3000 : 30000),
   });
-  const assets = list.data?.assets ?? [];
+  const assets = useMemo(() => list.data?.assets ?? [], [list.data]);
   const services = list.data?.services ?? {};
-  const selected = assets.find((a) => a.id === selectedId) ?? null;
+  const query = search.trim().toLowerCase();
+  const visible = useMemo(
+    () => (query ? assets.filter((a) => a.file_name.toLowerCase().includes(query)) : assets),
+    [assets, query],
+  );
+  const selected = visible.find((a) => a.id === selectedId) ?? visible[0] ?? null;
 
+  const segmentsKey = ['video-segments', modId, selected?.id ?? null, targetLang] as const;
   const segments = useQuery({
-    queryKey: ['video-segments', modId, selectedId],
-    queryFn: () => api.video.segments(modId, selectedId!),
-    enabled: selectedId != null,
-    refetchInterval: selected && BUSY.has(selected.status) ? 5000 : false,
+    queryKey: segmentsKey,
+    queryFn: () => api.video.segments(modId, selected!.id, targetLang),
+    enabled: selected != null,
+    refetchInterval: selected && isBusyVideo(selected) ? 5000 : false,
   });
 
-  const invalidate = () => {
-    setError(null);
-    void qc.invalidateQueries({ queryKey: videoAssetsQueryKey(modId) });
-  };
-
-  const separate = useMutation({
-    mutationFn: ({ id, keepPhrases }: { id: number; keepPhrases: boolean }) =>
-      api.video.separate(modId, id, keepPhrases),
-    onSuccess: invalidate,
-    onError: (err: Error) => setError(err.message),
-  });
-
-  const canSeparate = (asset: VideoAsset): { ok: boolean; missing: string | null } => {
-    if (!asset.audio_rel_path || !SEPARATABLE.has(asset.status) || separate.isPending) {
-      return { ok: false, missing: null };
+  // A job that just ended changed the phrases or their takes: read them once more.
+  const lastSeen = useRef<{ id: number; status: string } | null>(null);
+  const selectedIdNow = selected?.id ?? null;
+  const selectedStatus = selected?.status ?? null;
+  useEffect(() => {
+    const previous = lastSeen.current;
+    lastSeen.current =
+      selectedIdNow == null || selectedStatus == null
+        ? null
+        : { id: selectedIdNow, status: selectedStatus };
+    if (previous && previous.id === selectedIdNow && previous.status !== selectedStatus) {
+      void qc.invalidateQueries({ queryKey: ['video-segments', modId] });
     }
-    const missing = (['separate', 'asr'] as const).find((kind) => services[kind] === false);
-    return { ok: !missing, missing: missing ?? null };
-  };
+  }, [selectedIdNow, selectedStatus, qc, modId]);
 
-  const dub = useMutation({
-    mutationFn: ({ id, scope }: { id: number; scope: string }) => api.video.dub(modId, id, scope),
-    onSuccess: invalidate,
+  const run = useMutation({
+    mutationFn: (start: () => Promise<unknown>) => start(),
+    onSuccess: () => {
+      setError(null);
+      void qc.invalidateQueries({ queryKey: ['video-assets', modId] });
+    },
     onError: (err: Error) => setError(err.message),
   });
 
+  const missingOf = (kinds: readonly string[]): string | null =>
+    kinds.find((kind) => services[kind as keyof typeof services] === false) ?? null;
+
+  const gate = (allowed: boolean, needs: readonly string[]): MediaGate => {
+    if (!allowed || run.isPending) return { ok: false, missing: null };
+    const missing = missingOf(needs);
+    return { ok: !missing, missing };
+  };
+
+  const canSeparate = (asset: VideoAsset) =>
+    gate(asset.audio_rel_path != null && SEPARATABLE.has(asset.status), ['separate', 'asr']);
   /** A dub needs a separated video with a translation somewhere, and a TTS host. */
-  const canDub = (asset: VideoAsset): { ok: boolean; missing: string | null } => {
-    if (!DUBBABLE.has(asset.status) || dub.isPending) return { ok: false, missing: null };
-    if (services.tts === false) return { ok: false, missing: 'tts' };
-    return { ok: true, missing: null };
-  };
-
-  const pack = useMutation({
-    mutationFn: (id: number) => api.video.pack(modId, id),
-    onSuccess: invalidate,
-    onError: (err: Error) => setError(err.message),
-  });
-
+  const canDub = (asset: VideoAsset) => gate(DUBBABLE.has(asset.status), ['tts']);
   /** Writing the dub into the video needs a dub the video does not carry yet, and a tools host. */
-  const canPack = (asset: VideoAsset): { show: boolean; ok: boolean; missing: string | null } => {
-    const show =
+  const canPack = (asset: VideoAsset) =>
+    gate(
       asset.dub_rel_path != null &&
-      PACKABLE.has(asset.status) &&
-      asset.packed_version !== asset.dub_version;
-    if (!show || pack.isPending) return { show, ok: false, missing: null };
-    if (services.tools === false) return { show, ok: false, missing: 'tools' };
-    return { show, ok: true, missing: null };
+        PACKABLE.has(asset.status) &&
+        asset.packed_version !== asset.dub_version,
+      ['tools'],
+    );
+
+  const stepVideo = (delta: number) => {
+    if (visible.length === 0) return;
+    const current = selected ? visible.indexOf(selected) : -1;
+    const next = Math.min(Math.max(current + delta, 0), visible.length - 1);
+    setSelectedId(visible[next]!.id);
   };
 
   return {
     assets,
+    visible,
     services,
     isLoading: list.isLoading,
     error: error ?? (list.error instanceof Error ? list.error.message : null),
     clearError: () => setError(null),
+    search,
+    setSearch,
     selected,
-    select: (id: number | null) => setSelectedId(id),
+    select: setSelectedId,
+    stepVideo,
     segments: segments.data?.segments ?? [],
+    segmentsKey,
     segmentsLoading: segments.isLoading,
-    separate: (id: number, keepPhrases = false) => separate.mutate({ id, keepPhrases }),
+    separate: (id: number, keepPhrases = false) =>
+      run.mutate(() => api.video.separate(modId, id, keepPhrases)),
+    dub: (id: number, scope = 'changed') => run.mutate(() => api.video.dub(modId, id, scope)),
+    pack: (id: number) => run.mutate(() => api.video.pack(modId, id)),
+    stop: (job: VideoRunningJob) =>
+      run.mutate(() =>
+        job.kind === 'dub' ? api.video.stopDub(job.jobId) : api.video.stopSeparate(job.jobId),
+      ),
     canSeparate,
-    dub: (id: number, scope = 'changed') => dub.mutate({ id, scope }),
     canDub,
-    pack: (id: number) => pack.mutate(id),
     canPack,
   };
 };
+
+export type MediaTabState = ReturnType<typeof useMediaTab>;
 
 /** Whether the mod's game ships videos the agent can dub, from the cached catalogue. */
 export const useGameHasMedia = (gameId: string | null | undefined): boolean => {
@@ -115,21 +151,4 @@ export const useGameHasMedia = (gameId: string | null | undefined): boolean => {
   });
   const id = (gameId ?? '').toLowerCase();
   return games?.find((game) => game.id === id)?.media === true;
-};
-
-export const formatDuration = (seconds: number | null): string => {
-  if (seconds == null) return '—';
-  const whole = Math.round(seconds);
-  const min = Math.floor(whole / 60);
-  const sec = whole % 60;
-  return `${min}:${String(sec).padStart(2, '0')}`;
-};
-
-export const formatMiB = (bytes: number): string => `${Math.round(bytes / 1048576)} MiB`;
-
-/** Which audio the row can play: the dub once it exists, else the uploaded source. */
-export const playableKind = (asset: VideoAsset): 'dub' | 'source' | null => {
-  if (asset.dub_rel_path) return 'dub';
-  if (asset.audio_rel_path) return 'source';
-  return null;
 };

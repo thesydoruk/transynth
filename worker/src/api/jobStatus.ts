@@ -119,6 +119,23 @@ export const stopJobOfKind = async (jobId: number, kinds: readonly JobKind[]): P
   return stopped;
 };
 
+/** The snapshots of the mod's jobs of these kinds that are still running, oldest first. */
+export const listRunningJobSnapshotsForMod = async (
+  kinds: readonly JobKind[],
+  modId: number,
+): Promise<JobSnapshot[]> => {
+  const jobs = await listUnfinishedJobsForMod(kinds, modId);
+  const snapshots = await Promise.all(
+    jobs.map((job) => {
+      const jobId = job.id == null ? null : fromBullJobId(job.id);
+      return jobId == null ? null : readJobSnapshot(jobId);
+    }),
+  );
+  return snapshots
+    .filter((s): s is JobSnapshot => s != null && s.status === 'running' && kinds.includes(s.kind))
+    .sort((a, b) => a.jobId - b.jobId);
+};
+
 /** Stop every unfinished job of these kinds for the mod (not just the first). */
 export const stopJobForMod = async (kinds: readonly JobKind[], modId: number): Promise<boolean> =>
   stopUnfinishedJobsForMod(kinds, modId);

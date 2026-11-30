@@ -68,6 +68,8 @@ describe('mod video API', () => {
       track_ids: [0, 1],
       status: 'registered',
       audio_rel_path: null,
+      phrases: { total: 0, translated: 0, takes: 0, overrun: 0 },
+      job: null,
     });
     expect(list.json().services).toBeDefined();
 

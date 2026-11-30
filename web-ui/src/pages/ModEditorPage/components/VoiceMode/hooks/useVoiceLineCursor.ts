@@ -6,7 +6,18 @@ const isUntranslated = (line: VoiceLinePreview): boolean =>
   isEditableVoiceLine(line) && !line.translation?.trim();
 
 /** Keyboard cursor over editable voice lines, keyed by `stringId`. */
-export const useVoiceLineCursor = (lineIds: number[], lineById: Map<number, VoiceLinePreview>) => {
+export const useVoiceLineCursor = (lineIds: number[], lineById: Map<number, VoiceLinePreview>) =>
+  useLineCursor(lineIds, lineById, isUntranslated);
+
+/**
+ * Keyboard cursor over any list of editable lines keyed by `stringId`:
+ * one focused line, one open editor, and a jump to the next line `isTodo` picks.
+ */
+export const useLineCursor = <T>(
+  lineIds: number[],
+  lineById: Map<number, T>,
+  isTodo: (line: T) => boolean,
+) => {
   const [focusedId, setFocusedId] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
 
@@ -45,13 +56,13 @@ export const useVoiceLineCursor = (lineIds: number[], lineById: Map<number, Voic
       for (let offset = 1; offset <= lineIds.length; offset++) {
         const index = (focusIndex + offset + lineIds.length) % lineIds.length;
         const line = lineById.get(lineIds[index]!);
-        if (line && isUntranslated(line)) {
+        if (line && isTodo(line)) {
           goTo(index, keepEditing);
           return;
         }
       }
     },
-    [focusIndex, goTo, lineById, lineIds],
+    [focusIndex, goTo, isTodo, lineById, lineIds],
   );
 
   const edit = useCallback(

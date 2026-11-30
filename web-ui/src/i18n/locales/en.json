@@ -1575,14 +1575,6 @@
       "body": "The Vortex agent lists a mod's videos with the mod when its config turns them on; the next sync registers them here and uploads the files. Everything else happens on the server.",
       "config": "\"videos\": true"
     },
-    "columns": {
-      "file": "Video",
-      "duration": "Length",
-      "tracks": "Audio tracks",
-      "status": "Status",
-      "audio": "Listen",
-      "actions": "Actions"
-    },
     "tracks": "{{count}} track(s), source {{source}}",
     "actions": {
       "separate": "Separate & transcribe",
@@ -1595,18 +1587,10 @@
     },
     "needsHost": "No healthy {{service}} host right now",
     "segments": {
-      "title": "Phrases of {{file}}",
-      "progress": "{{translated}} of {{count}} translated",
       "openStrings": "Open the VIDEO strings",
       "empty": "No phrases yet — separate the video first.",
-      "time": "Time",
       "speaker": "Speaker",
-      "source": "Source",
-      "translation": "Translation",
       "untranslated": "not translated",
-      "play": "Play phrase {{idx}}",
-      "playTake": "Play the dub of phrase {{idx}}",
-      "take": "Take",
       "similarity": "Voice similarity of the take",
       "tempo": "Sped up to fit the slot",
       "overrun": "too long"
@@ -1626,6 +1610,55 @@
       "source": "Source narration",
       "dub": "Dubbed track",
       "none": "no audio yet"
+    },
+    "navigator": {
+      "title": "Videos",
+      "search": "Find a video…",
+      "count": "{{shown}} of {{total}} shown",
+      "noMatches": "No video matches the search.",
+      "phrasesTitle": "{{takes}} of {{total}} phrases dubbed · {{translated}} translated",
+      "noPhrases": "not separated yet"
+    },
+    "phrases": {
+      "subtitle": "{{count}} phrases",
+      "dubbedProgress": "{{done}} of {{total}} phrases have a take",
+      "find": "Search the phrases…",
+      "hidden": "{{count}} phrases hidden by the filter",
+      "noMatch": "No phrase matches the filter.",
+      "select": "Pick a video on the left.",
+      "hotkeyHint": "↑↓ in the search — switch videos · ↑↓ phrase · Enter edit · Ctrl+Enter save and next · Ctrl+Shift+Enter save and go to an untranslated one · N next untranslated · P listen · Esc cancel"
+    },
+    "filter": {
+      "label": "Phrase filter",
+      "all": "All",
+      "needsTranslation": "Untranslated",
+      "needsVoice": "No take",
+      "overrun": "Too long"
+    },
+    "menu": {
+      "label": "Video actions",
+      "dubChanged": "Dub the changed phrases",
+      "dubAll": "Dub every phrase",
+      "stop": "Stop",
+      "running": "Running — click to stop"
+    },
+    "stage": {
+      "queued": "queued",
+      "synthesizing": "synthesizing takes",
+      "fitting": "fitting takes",
+      "mixing": "mixing"
+    },
+    "phrase": {
+      "playSource": "Phrase",
+      "playSourceTitle": "Listen to the phrase in the original speech track",
+      "playDub": "Dub",
+      "playDubTitle": "Listen to the dub of this phrase",
+      "dub": "Dub the phrase",
+      "redub": "Redub",
+      "dubTitle": "Synthesize this phrase’s take again and remix the dub",
+      "dubNeedsTranslation": "Translate the phrase first",
+      "clearTitle": "Clear the translation; the take stays until the next dub",
+      "playError": "Could not play the phrase"
     }
   },
   "vortex": {

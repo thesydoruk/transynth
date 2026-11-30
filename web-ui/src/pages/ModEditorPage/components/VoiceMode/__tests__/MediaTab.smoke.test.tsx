@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import i18n from 'i18next';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -23,6 +23,26 @@ const intro = {
   error: null,
   created_at: '2026-11-05T18:00:00Z',
   updated_at: '2026-11-05T18:00:00Z',
+  phrases: { total: 0, translated: 0, takes: 0, overrun: 0 },
+  job: null,
+};
+
+const phrase = {
+  id: 7,
+  video_id: 1,
+  idx: 0,
+  start_s: 1.2,
+  end_s: 4.8,
+  speaker: 'SPEAKER_00',
+  source_text: 'War. War never changes.',
+  string_id: 501,
+  take_rel_path: 'assets/1/takes/0.wav',
+  take_similarity: 0.82,
+  take_version: 'v1',
+  tempo: 1.12,
+  overrun: false,
+  translation: 'Війна. Війна ніколи не змінюється.',
+  translation_status: 'reviewed',
 };
 
 const renderTab = async () => {
@@ -31,7 +51,7 @@ const renderTab = async () => {
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <MediaTab gameId="fo4" modId={33} />
+        <MediaTab gameId="fo4" modId={33} targetLang="uk" />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -40,6 +60,8 @@ const renderTab = async () => {
 describe('MediaTab', () => {
   beforeAll(async () => {
     await i18n.changeLanguage('en');
+    // jsdom has no layout; a focused phrase scrolls itself into view.
+    Element.prototype.scrollIntoView = vi.fn();
   });
   beforeEach(() => {
     vi.resetModules();
@@ -54,7 +76,7 @@ describe('MediaTab', () => {
     expect(screen.getByText(/"videos": true/)).toBeInTheDocument();
   });
 
-  it("lists the mod's videos with their length, tracks, status and a player", async () => {
+  it('lists the videos in a navigator and opens the first with its actions', async () => {
     const { api } = await import('../../../../../api');
     vi.spyOn(api.video, 'list').mockResolvedValue({
       assets: [
@@ -72,26 +94,55 @@ describe('MediaTab', () => {
       ],
       services: { separate: false, asr: true, tts: true },
     });
+    vi.spyOn(api.video, 'segments').mockResolvedValue({ segments: [] });
     await renderTab();
 
-    expect(await screen.findByText('Intro_ru.bk2')).toBeInTheDocument();
-    expect(screen.getByText('2:45')).toBeInTheDocument();
-    expect(screen.getByText('2 track(s), source 0')).toBeInTheDocument();
-    expect(screen.getByText('file uploaded')).toBeInTheDocument();
-    expect(screen.getByLabelText('Source narration')).toHaveAttribute(
-      'src',
-      expect.stringContaining('/api/mods/33/video/1/audio/source'),
-    );
+    expect(await screen.findByRole('heading', { name: 'Intro_ru.bk2' })).toBeInTheDocument();
     expect(screen.getByText('STRENGTH.bk2')).toBeInTheDocument();
-    expect(screen.getByText('5 track(s), source 1')).toBeInTheDocument();
+    expect(screen.getByText('2:18')).toBeInTheDocument();
     expect(screen.getByText('waiting for the file')).toBeInTheDocument();
-    expect(screen.getByText('no audio yet')).toBeInTheDocument();
+    expect(screen.getByText(/2 track\(s\), source 0/)).toBeInTheDocument();
+    expect(
+      await screen.findByText('No phrases yet — separate the video first.'),
+    ).toBeInTheDocument();
 
     // Separation needs audio-intel's batch lane; it is down in this fixture.
-    const buttons = screen.getAllByRole('button', { name: 'Separate & transcribe' });
-    expect(buttons).toHaveLength(2);
-    expect(buttons[0]).toBeDisabled();
-    expect(buttons[0]).toHaveAttribute('title', 'No healthy SEPARATE host right now');
-    expect(buttons[1]).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Video actions' }));
+    const separate = screen.getByRole('menuitem', { name: /^Separate & transcribe/ });
+    expect(separate).toBeDisabled();
+    expect(separate).toHaveTextContent('No healthy SEPARATE host right now');
+
+    fireEvent.click(screen.getByText('STRENGTH.bk2'));
+    expect(await screen.findByRole('heading', { name: 'STRENGTH.bk2' })).toBeInTheDocument();
+  });
+
+  it('shows a phrase as a card with its players, take and editable translation', async () => {
+    const { api } = await import('../../../../../api');
+    vi.spyOn(api.video, 'list').mockResolvedValue({
+      assets: [
+        {
+          ...intro,
+          status: 'dubbed',
+          dub_rel_path: 'assets/1/dub_uk.wav',
+          dub_version: 'v1',
+          phrases: { total: 1, translated: 1, takes: 1, overrun: 0 },
+        },
+      ],
+      services: { separate: true, asr: true, tts: true, tools: true },
+    });
+    const segments = vi.spyOn(api.video, 'segments').mockResolvedValue({ segments: [phrase] });
+    await renderTab();
+
+    expect(await screen.findByText('War. War never changes.')).toBeInTheDocument();
+    expect(segments).toHaveBeenCalledWith(33, 1, 'uk');
+    expect(screen.getByText('SPEAKER_00')).toBeInTheDocument();
+    expect(screen.getByText('0.82')).toBeInTheDocument();
+    expect(screen.getByText('×1.12')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Redub' })).toBeEnabled();
+
+    fireEvent.click(screen.getByText('Війна. Війна ніколи не змінюється.'));
+    expect(screen.getByRole('textbox', { name: '' })).toHaveValue(
+      'Війна. Війна ніколи не змінюється.',
+    );
   });
 });

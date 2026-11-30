@@ -10,12 +10,15 @@ import type {
 
 const base = (modId: number) => `/api/mods/${modId}/video`;
 
+const langQuery = (tgtLang?: string) => (tgtLang ? `?tgtLang=${encodeURIComponent(tgtLang)}` : '');
+
 /** A mod's cutscene videos: the media tab of the voice editor and the phrase players. */
 export const videoEndpoints = {
-  list: (modId: number) => req<VideoListResponse>(base(modId)),
+  list: (modId: number, tgtLang?: string) =>
+    req<VideoListResponse>(`${base(modId)}${langQuery(tgtLang)}`),
   get: (modId: number, id: number) => req<{ asset: VideoAsset }>(`${base(modId)}/${id}`),
-  segments: (modId: number, id: number) =>
-    req<{ segments: VideoSegment[] }>(`${base(modId)}/${id}/segments`),
+  segments: (modId: number, id: number, tgtLang?: string) =>
+    req<{ segments: VideoSegment[] }>(`${base(modId)}/${id}/segments${langQuery(tgtLang)}`),
   phrase: (modId: number, stringId: number) =>
     req<VideoPhraseInfo>(`${base(modId)}/phrase/${stringId}`),
   /** `keepPhrases`: new speech and background tracks, the phrases and takes untouched. */
