@@ -76,8 +76,9 @@ RUN curl -fsSL --retry 3 -o /tmp/RADTools.exe "$RAD_TOOLS_URL" \
 WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev --ignore-scripts
-COPY server.ts http.ts wineSlots.ts faceFxServe.ts binkMix.ts binkMixRoute.ts \
-  fonixText.ts starfieldTools.ts ffxanim.ts ffxanimRoute.ts ./
+# Every module at the top level: a list by name once left a new route's file out of the
+# image, and the server died on its import at start. Tests live in __tests__ and stay out.
+COPY *.ts ./
 
 ENV NODE_ENV=production
 ENV PORT=3210
