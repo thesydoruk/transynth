@@ -79,4 +79,41 @@ describe('langpack videos', () => {
       fs.rmSync(outDir, { recursive: true, force: true });
     }
   }, 30_000);
+
+  it('ships a dubbed sound at its own path inside the voice archive, over the game copy', async () => {
+    const sound = asset(
+      4,
+      'Sound/FX/OBJ/Television/OBJ_Television_Commercial_FatMan_01.xwm',
+      'v1',
+      'v1',
+    );
+    writePacked(sound, 'XWMA dubbed commercial');
+
+    const modDir = fs.mkdtempSync(path.join(os.tmpdir(), 'langpack-sounds-mod-'));
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'langpack-sounds-out-'));
+    try {
+      const modPath = path.join(modDir, 'Fallout4.esm');
+      fs.writeFileSync(modPath, Buffer.from('TES4', 'ascii'));
+      const dest = path.join(outDir, 'fo4_uk_langpack.zip');
+
+      await exportLangpackZipToPath(
+        videoDb([sound]),
+        [{ modId: 1, modPath, game: 'fo4' }],
+        LOCALIZED_EXPORT_GOLDEN_CORPUS.sourceLang,
+        LOCALIZED_EXPORT_GOLDEN_CORPUS.targetLang,
+        dest,
+      );
+
+      const zip = fs.readFileSync(dest).toString('latin1');
+      // Fallout 4 takes voice from an archive only; the sound rides in the same one,
+      // which the engine loads after `Fallout4 - Sounds.ba2`.
+      expect(zip).toContain('UASoundPack - Main.ba2');
+      expect(zip).toContain('Sound\\FX\\OBJ\\Television\\OBJ_Television_Commercial_FatMan_01.xwm');
+      expect(zip).toContain('XWMA dubbed commercial');
+      expect(zip).not.toContain('Video/Sound');
+    } finally {
+      fs.rmSync(modDir, { recursive: true, force: true });
+      fs.rmSync(outDir, { recursive: true, force: true });
+    }
+  }, 30_000);
 });

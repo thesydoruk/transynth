@@ -9,7 +9,7 @@ import { routes } from '../../../../../../routes';
 import { ProgressPill } from '../../../DialogsMode/components/ProgressPill';
 import row from '../VoiceLinesView/VoiceLineRow.module.scss';
 import lv from '../VoiceLinesView/VoiceLinesView.module.scss';
-import { MEDIA_PHRASE_FILTERS, formatDuration, formatMiB } from './mediaPhrases';
+import { MEDIA_PHRASE_FILTERS, formatDuration, formatMiB, mediaLabel } from './mediaPhrases';
 import { MediaPlayButton } from './MediaPlayButton';
 import type { MediaPhrases } from './useMediaPhrases';
 import {
@@ -110,7 +110,9 @@ export const MediaPhrasesHeader = ({
   return (
     <header className={lv.header}>
       <div className={lv.titleRow}>
-        <h2 className={lv.title}>{asset.file_name}</h2>
+        <h2 className={lv.title} title={asset.file_name}>
+          {mediaLabel(asset.file_name)}
+        </h2>
         <span className={lv.subtitle}>{t('video.phrases.subtitle', { count: counts.total })}</span>
         <span className={lv.subtitle}>
           {formatDuration(asset.duration_s)} · {formatMiB(asset.byte_size)} ·{' '}
@@ -213,7 +215,7 @@ export const MediaPhrasesHeader = ({
             onPlay={() => phrases.playWhole('dub')}
           />
         )}
-        {asset.audio_rel_path && (
+        {asset.audio_rel_path && asset.kind !== 'sound' && (
           <button
             type="button"
             className={row.voiceButton}

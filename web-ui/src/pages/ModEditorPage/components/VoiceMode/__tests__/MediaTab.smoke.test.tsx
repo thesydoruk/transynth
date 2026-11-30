@@ -10,6 +10,7 @@ const intro = {
   mod_id: 33,
   agent_key: 'gaming-pc',
   file_name: 'Intro_ru.bk2',
+  kind: 'video' as const,
   byte_size: 366088784,
   fingerprint: 'abc',
   duration_s: 164.5,
@@ -186,5 +187,34 @@ describe('MediaTab', () => {
     const video = await screen.findByLabelText('Video Intro_ru.bk2');
     expect(preview).toHaveBeenCalledWith(33, 1);
     expect(video).toHaveAttribute('src', expect.stringMatching(/\/video\/1\/preview\.mp4\?v=v1$/));
+  });
+
+  it('names a sound by its file and offers no video preview for it', async () => {
+    const { api } = await import('../../../../../api');
+    const soundPath = 'Sound/FX/OBJ/Television/OBJ_Television_Commercial_FatMan_01.xwm';
+    vi.spyOn(api.video, 'list').mockResolvedValue({
+      assets: [
+        {
+          ...intro,
+          file_name: soundPath,
+          kind: 'sound',
+          status: 'dubbed',
+          track_ids: [0],
+          dub_rel_path: 'assets/1/dub_uk.wav',
+          dub_version: 'v1',
+          phrases: { total: 1, translated: 1, takes: 1, overrun: 0 },
+        },
+      ],
+      services: { tts: true, tools: true },
+    });
+    vi.spyOn(api.video, 'segments').mockResolvedValue({ segments: [phrase] });
+    await renderTab();
+
+    const heading = await screen.findByRole('heading', {
+      name: 'OBJ_Television_Commercial_FatMan_01.xwm',
+    });
+    expect(heading).toHaveAttribute('title', soundPath);
+    expect(await screen.findByText('War. War never changes.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Video' })).not.toBeInTheDocument();
   });
 });

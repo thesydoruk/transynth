@@ -35,8 +35,12 @@ const uaSoundPackEspPath = (): string => {
   return path.join(process.cwd(), 'src', 'web', 'export', 'assets', UA_SOUND_PACK_ESP);
 };
 
+/**
+ * Everything under `Sound/`: the voice takes, and a dubbed sound effect (the TV
+ * commercial) that has to win over the same path in the game's `- Sounds.ba2`.
+ */
 const isLangpackVoicePath = (raw: string): boolean =>
-  normalizeLangpackZipPath(raw).toLowerCase().startsWith('sound/voice/');
+  normalizeLangpackZipPath(raw).toLowerCase().startsWith('sound/');
 
 export const splitLangpackVoiceEntries = (
   entries: ZipPackEntry[],

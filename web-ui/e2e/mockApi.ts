@@ -597,6 +597,7 @@ const routes: Array<[RegExp, Answer]> = [
           mod_id: mods[0].id,
           agent_key: 'gaming-pc',
           file_name: 'Intro_ru.bk2',
+          kind: 'video',
           byte_size: 366088784,
           fingerprint: 'abc',
           duration_s: 164.5,

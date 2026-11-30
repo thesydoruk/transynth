@@ -9,12 +9,15 @@ export type VideoAssetStatus =
   | 'packed'
   | 'error';
 
-/** One cutscene video of a mod, as the import registered it from the agent's manifest. */
+/** One cutscene video of a mod, as the import registered it from the agent's manifest, or a sound effect with speech. */
 export type VideoAsset = {
   id: number;
   mod_id: number;
   agent_key: string | null;
+  /** A video's bare file name; a sound's path inside the data folder (`Sound/FX/…`). */
   file_name: string;
+  /** A sound has no picture: no preview, the dub replaces the sound file itself. */
+  kind: 'video' | 'sound';
   byte_size: number;
   fingerprint: string;
   duration_s: number | null;

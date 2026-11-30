@@ -192,6 +192,32 @@ videos are hard-linked into the export's staging tree, not copied. Vortex deploy
 earlier build delivered as a mod of its own can be removed from Vortex once the new
 langpack is installed: both ship the same files.
 
+## Sounds with speech
+
+Some speech is not a video and not a voice line: Fallout 4's prologue TV plays a Fat Man
+commercial out of `Sound\FX\OBJ\Television\OBJ_Television_Commercial_FatMan_01.xwm`
+(SNDR `OBJTelevisionCommercialFatMan`, started by the TV's behavior graph, no subtitles).
+A plugin declares such sounds with `media.sound` (`{ dir: 'Sound/FX', extensions }`).
+
+A sound is a `video_assets` row named by its path inside Data
+(`Sound/FX/OBJ/Television/…_01.xwm`, a video has a bare file name), so the media tab
+separates, translates and dubs it exactly like a video; it has no preview. The pack step
+encodes the dub instead of mixing it into Bink: mono 44.1 kHz, then xWMAEncode at 48 kbps
+in bethesda-tools (the voice takes' encoder) for `.xwm`, PCM for `.wav`. The langpack
+ships it at its own path; Fallout 4 puts everything under `Sound/` into
+`UASoundPack - Main.ba2`, which the engine loads after `Fallout4 - Sounds.ba2`.
+
+The agent does not sync `- Sounds.ba2`, so a sound is registered by hand from the file
+taken out of the archive:
+
+```bash
+npm run media:add-sound -- --mod=206 --file=/tmp/OBJ_Television_Commercial_FatMan_01.xwm \
+  --path=Sound/FX/OBJ/Television/OBJ_Television_Commercial_FatMan_01.xwm
+```
+
+A re-import of the mod does not carry a sound asset over yet: register it on the new
+version again.
+
 ## API
 
 | Method | Path                                                 | What it does                                                           |

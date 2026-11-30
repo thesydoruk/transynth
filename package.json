@@ -35,6 +35,7 @@
     "voice:scan-effort": "tsx scripts/scanVocalEffort.ts",
     "voice:analyze-effort": "tsx scripts/analyzeVocalEffort.ts",
     "voice:prune-skipped": "tsx scripts/pruneSkippedVoice.ts",
+    "media:add-sound": "tsx scripts/addSoundMedia.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint . --cache",

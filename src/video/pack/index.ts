@@ -5,7 +5,9 @@
  * bethesda-tools (the `tools` pool): the video and the dub go there, the
  * mixed video comes back as `assets/<id>/<file name>` and `packed_version`
  * records which dub it carries. The mod's langpack takes the video from these
- * copies; the game's own file is never touched.
+ * copies; the game's own file is never touched. A sound asset (`Sound/FX/…`)
+ * has no video to write into: its dub is encoded in the sound's own format
+ * (`soundPack.ts`) and kept at the same place.
  */
 import fs from 'node:fs';
 import type { Tx } from '../../db';
@@ -15,6 +17,8 @@ import { servicePool } from '../../services/pools';
 import { resolveVideoAudioPath, videoFile, videoPackedRelPath } from '../audioStore';
 import { getVideoAsset, setVideoAssetPacked, setVideoAssetStatus } from '../db';
 import { binkMixViaRemote, type BinkMixRequest } from './binkMixClient';
+import { isSoundAssetName } from '../soundMedia';
+import { encodeSoundDub } from './soundPack';
 import { assertBinkSound } from './wavFormat';
 
 export type PackVideoOptions = {
@@ -22,6 +26,8 @@ export type PackVideoOptions = {
   signal?: AbortSignal;
   /** The call to the tools host; the pool's own by default. */
   mix?: (req: BinkMixRequest) => Promise<number>;
+  /** A sound asset's encoder (mix → the sound's format); `encodeSoundDub` by default. */
+  encodeSound?: (dubWav: string, outPath: string) => Promise<number>;
 };
 
 export type PackVideoOutcome = { packedRelPath: string; dubVersion: string; bytes: number };
@@ -80,12 +86,15 @@ export const packVideo = async (db: Tx, opts: PackVideoOptions): Promise<PackVid
   await setVideoAssetStatus(db, asset.id, 'packing');
   const packedRelPath = videoPackedRelPath(asset);
   try {
-    const bytes = await (opts.mix ?? poolMix)({
-      videoPath: video,
-      soundPath: dub,
-      trackIds: asset.track_ids,
-      outPath: resolveVideoAudioPath(packedRelPath),
-    });
+    const outPath = resolveVideoAudioPath(packedRelPath);
+    const bytes = isSoundAssetName(asset.file_name)
+      ? await (opts.encodeSound ?? encodeSoundDub)(dub, outPath)
+      : await (opts.mix ?? poolMix)({
+          videoPath: video,
+          soundPath: dub,
+          trackIds: asset.track_ids,
+          outPath,
+        });
     if (opts.signal?.aborted) throw new Error('Pack cancelled');
     await setVideoAssetPacked(db, asset.id, asset.dub_version);
     log.info(

@@ -9,6 +9,10 @@ export const MEDIA_PHRASE_FILTERS: readonly MediaPhraseFilter[] = [
   'overrun',
 ];
 
+/** The name a video or sound goes by in the tab: a sound's file without its `Sound/FX/…` folders. */
+export const mediaLabel = (fileName: string): string =>
+  fileName.slice(fileName.lastIndexOf('/') + 1);
+
 export const isUntranslatedPhrase = (seg: VideoSegment): boolean => !seg.translation?.trim();
 
 /** Translated, but the dub has no take for it yet. */
