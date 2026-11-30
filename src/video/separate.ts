@@ -23,6 +23,7 @@ import { log } from '../logger';
 import { resolveVideoAudioPath, videoAudioRelPath } from './audioStore';
 import { getVideoAsset, setVideoAssetStatus } from './db';
 import { listVideoSegments, mergeSegmentsIntoPhrases, replaceVideoSegments } from './segments';
+import { extendPhraseEnds, readSpeechLevels } from './speechTails';
 import type { VideoAssetRow, VideoAssetStatus } from './types';
 import { syncVideoRecords } from './videoRecords';
 
@@ -31,6 +32,8 @@ export type SeparateVideoDeps = {
   wait: typeof waitForSeparation;
   download: typeof downloadSeparationFile;
   remove: typeof deleteSeparationJob;
+  /** The speech track's levels, which move every phrase end to where the voice stops. */
+  levels: typeof readSpeechLevels;
 };
 
 const defaultDeps: SeparateVideoDeps = {
@@ -38,6 +41,7 @@ const defaultDeps: SeparateVideoDeps = {
   wait: waitForSeparation,
   download: downloadSeparationFile,
   remove: deleteSeparationJob,
+  levels: readSpeechLevels,
 };
 
 export type SeparateVideoOptions = {
@@ -120,7 +124,10 @@ export const separateVideo = async (
       );
       return { modId: asset.mod_id, phrases: existing.length, speakers: result.speakers.length };
     }
-    const phrases = mergeSegmentsIntoPhrases(result.segments);
+    const phrases = extendPhraseEnds(
+      mergeSegmentsIntoPhrases(result.segments),
+      await deps.levels(resolveVideoAudioPath(videoAudioRelPath(asset, 'speech'))),
+    );
     await replaceVideoSegments(db, asset.id, phrases, new Map());
     await syncVideoRecords(db, asset, opts.srcLang, opts.tgtLang);
     await setVideoAssetStatus(db, asset.id, 'separated');
