@@ -27,6 +27,7 @@ import { ingestVideoFile } from '../../../video/ingest';
 import { ensureVideoSchema } from '../../../video/schema';
 import { countVideoPhrases, type VideoPhraseCounts } from '../../../video/segments';
 import { VIDEO_AUDIO_KINDS, type VideoAudioKind } from '../../../video/types';
+import { mediaKindOf } from '../../../video/soundMedia';
 import { VIDEO_SIGNATURE } from '../../../video/videoRecords';
 import { parseRouteId } from '../parseRouteId';
 
@@ -106,6 +107,7 @@ export const registerModVideoRoutes = async (app: FastifyInstance, db: Tx) => {
       return {
         assets: assets.map((asset) => ({
           ...asset,
+          kind: mediaKindOf(asset.file_name),
           phrases: phrases.get(asset.id) ?? NO_PHRASES,
           job: jobs.get(asset.id) ?? null,
         })),

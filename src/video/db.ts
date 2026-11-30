@@ -2,6 +2,7 @@
 import type { Tx } from '../db';
 import type { VideoUploadTask } from '../vortex/types';
 import { videoFile, videoPackedFile } from './audioStore';
+import { isSoundAssetName } from './soundMedia';
 import type {
   VideoAssetProbe,
   VideoAssetRegistration,
@@ -150,10 +151,13 @@ const listGroupAssets = async (db: Tx, groupId: number): Promise<VideoAssetRow[]
   return rows.map(fromRow);
 };
 
-/** The videos of a group's mods whose file is not on the server (by hash). */
+/**
+ * The videos of a group's mods whose file is not on the server (by hash). A
+ * sound's file comes out of an archive the agent does not open, never by upload.
+ */
 export const listVideoUploadTasks = async (db: Tx, groupId: number): Promise<VideoUploadTask[]> =>
   (await listGroupAssets(db, groupId))
-    .filter((asset) => !videoFile(asset))
+    .filter((asset) => !isSoundAssetName(asset.file_name) && !videoFile(asset))
     .map((asset) => ({
       videoId: asset.id,
       modId: asset.mod_id,

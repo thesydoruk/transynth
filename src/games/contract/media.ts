@@ -15,4 +15,17 @@ export type GameMediaAdapter = {
    * one track per language); the lowest id when unset or when a video lacks it.
    */
   readonly narrationTrackId?: number;
+  /**
+   * Speech mixed into the game's sound effects (a TV commercial), dubbed like a
+   * video and shipped at the same path inside the data folder. Unset: the game
+   * has none worth dubbing.
+   */
+  readonly sound?: GameSoundMedia;
+};
+
+export type GameSoundMedia = {
+  /** Folder of the sound effects inside the data folder, `/`-separated (`Sound/FX`). */
+  readonly dir: string;
+  /** Lower-case extensions (with the dot) a dubbed sound can keep. */
+  readonly extensions: readonly string[];
 };

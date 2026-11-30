@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import type { VideoAsset } from '../../../../../../api';
 import { ProgressPill } from '../../../DialogsMode/components/ProgressPill';
 import nav from '../VoiceNavigator/VoiceNavigator.module.scss';
-import { formatDuration } from './mediaPhrases';
+import { formatDuration, mediaLabel } from './mediaPhrases';
 import { isBusyVideo } from './useMediaTab';
 import s from './MediaTab.module.scss';
 
@@ -102,7 +102,7 @@ const MediaVideoRow = ({ video, active, onSelect }: RowProps) => {
               ●
             </span>
           )}
-          {video.file_name}
+          {mediaLabel(video.file_name)}
         </span>
         <span className={nav.rowLines}>{formatDuration(video.duration_s)}</span>
       </span>

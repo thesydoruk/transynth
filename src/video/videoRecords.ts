@@ -13,6 +13,7 @@ import { modImportRecordKey } from '../import/bulk/recordKeys';
 import { log } from '../logger';
 import { normalizeForHash } from '../utils/textNorm';
 import { listVideoSegments, type VideoPhrase } from './segments';
+import { mediaBaseName } from './soundMedia';
 import type { VideoAssetRow } from './types';
 
 export const VIDEO_SIGNATURE = 'VIDEO';
@@ -26,8 +27,9 @@ export const videoRecordPathPrefix = (fileName: string): string =>
 export const videoPhrasePath = (fileName: string, idx: number): string =>
   `${videoRecordPathPrefix(fileName)}${phraseNo(idx)}`;
 
+/** `<file without extension>#NNN`; a sound (`Sound/FX/…`) is named by its file alone. */
 export const videoPhraseEdid = (fileName: string, idx: number): string =>
-  `${fileName.replace(/\.[^.]+$/, '')}#${phraseNo(idx)}`;
+  `${mediaBaseName(fileName).replace(/\.[^.]+$/, '')}#${phraseNo(idx)}`;
 
 /** The video file and phrase index a record path names, or null for another path. */
 export const parseVideoPhrasePath = (

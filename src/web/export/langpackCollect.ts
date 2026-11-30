@@ -2,12 +2,14 @@ import type { Tx } from '../../db';
 import { DEFAULT_GAME_ID, gamePlugin } from '../../games/registry';
 import type { GameId } from '../../types';
 import { listDubbedVideos } from '../../video/db';
+import { mediaPackPath } from '../../video/soundMedia';
 import type { ZipPackEntry } from './exportTypes';
 
 /**
- * The mod's dubbed cutscenes, laid out as the mod manager deploys them
- * (`Video/<file>` for a Bethesda title). They ship in the langpack next to the
- * text and voice, so one archive carries the whole localization.
+ * The mod's dubbed cutscenes and sounds, laid out as the mod manager deploys
+ * them (`Video/<file>` for a Bethesda title, a sound at its `Sound/FX/…` path).
+ * They ship in the langpack next to the text and voice, so one archive carries
+ * the whole localization.
  */
 const collectVideoEntries = async (
   db: Tx,
@@ -17,7 +19,7 @@ const collectVideoEntries = async (
   const media = gamePlugin(game).media;
   if (!media) return [];
   return (await listDubbedVideos(db, modId)).map(({ asset, file }) => ({
-    name: `${media.packDir}/${asset.file_name}`,
+    name: mediaPackPath(media, asset.file_name),
     absPath: file,
   }));
 };

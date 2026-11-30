@@ -105,11 +105,14 @@ export const fallout4: CreationEngineTitle = {
   // the narration mixed in; the main-menu loop and the logo carry no speech.
   // The S.P.E.C.I.A.L. films keep one track per language, English is 1; the
   // intro and endings carry two identical tracks (0 and 1).
+  // Sound effects with speech: the prologue TV's Fat Man commercial (xWMA, mono
+  // 44.1 kHz); the record names a `.wav`, the engine finds the `.xwm`.
   media: {
     videoDir: 'Data/Video',
     videoExtensions: ['.bk2'],
     packDir: 'Video',
     narrationTrackId: 1,
+    sound: { dir: 'Sound/FX', extensions: ['.xwm', '.wav'] },
   },
   prompts: {
     label: 'Fallout 4',
