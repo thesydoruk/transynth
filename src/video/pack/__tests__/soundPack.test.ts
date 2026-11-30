@@ -3,8 +3,9 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { resolveFfmpegPath, resolveFfprobePath } from '../../../voice/voiceToolPaths';
+import { resolveFfmpegPath } from '../../../voice/voiceToolPaths';
 import { encodeSoundDub } from '../soundPack';
+import { readWavFormat } from '../wavFormat';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sound-pack-'));
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -29,22 +30,10 @@ const dubMix = (): string => {
   return file;
 };
 
-const audioOf = (file: string): { sample_rate: string; channels: number; codec_name: string } => {
-  const out = execFileSync(resolveFfprobePath(), [
-    '-v',
-    'error',
-    '-show_entries',
-    'stream=sample_rate,channels,codec_name',
-    '-of',
-    'json',
-    file,
-  ]).toString();
-  return (
-    JSON.parse(out) as {
-      streams: Array<{ sample_rate: string; channels: number; codec_name: string }>;
-    }
-  ).streams[0]!;
-};
+/** The WAV header as written (CI has ffmpeg but no ffprobe). */
+const audioOf = (file: string) => readWavFormat(file);
+
+const GAME_PCM = { formatTag: 1, channels: 1, sampleRate: 44100, bits: 16 };
 
 describe('encodeSoundDub', () => {
   it('hands xWMAEncode a mono 44.1 kHz WAV and keeps what it writes at the sound path', async () => {
@@ -56,7 +45,7 @@ describe('encodeSoundDub', () => {
       fs.writeFileSync(xwm, 'XWMA');
     });
 
-    expect(handed).toEqual({ codec_name: 'pcm_s16le', sample_rate: '44100', channels: 1 });
+    expect(handed).toEqual(GAME_PCM);
     expect(fs.readFileSync(out, 'utf8')).toBe('XWMA');
     expect(bytes).toBe(4);
     // The temporary WAV is gone.
@@ -70,7 +59,7 @@ describe('encodeSoundDub', () => {
     await encodeSoundDub(dubMix(), out, async () => {
       throw new Error('a WAV sound needs no xWMAEncode');
     });
-    expect(audioOf(out)).toEqual({ codec_name: 'pcm_s16le', sample_rate: '44100', channels: 1 });
+    expect(audioOf(out)).toEqual(GAME_PCM);
   });
 
   it('refuses a format it cannot write', async () => {
