@@ -28,7 +28,8 @@ describe('binkPreview', () => {
     expect(args.slice(0, 2)).toEqual(['/opt/bethesda/radvideo64.exe', 'BinkConv']);
     expect(args[2]).toMatch(/^Z:.*\\in\.bk2$/);
     expect(args[3]).toMatch(/^Z:.*\\frames\\f\.bmp$/);
-    expect(args.slice(4)).toEqual(['/W1280', '/H720', '/O', '/AutoClose']);
+    // No sound: BinkConv would read track 0, which some videos lack, and hang on a dialog.
+    expect(args.slice(4)).toEqual(['/Scale1280,720', '/NoAudio', '/O', '/AutoClose']);
   });
 
   it('reads the numbering off the frames BinkConv wrote', () => {

@@ -99,9 +99,9 @@ const binkPreview = createBinkPreviewHandler({
   env: wineEnv(BINK_PREFIX, 'win64'),
   ffmpeg: FFMPEG,
   ffprobe: process.env.FFPROBE_PATH ?? 'ffprobe',
-  // Each step of a preview: BinkConv decodes ~50 frames a second, so the longest
-  // cutscene (Fallout 4's intro, ~4,000 frames) takes under two minutes.
-  timeoutMs: Number.parseInt(process.env.BETHESDA_TOOLS_PREVIEW_TIMEOUT_MS ?? '900000', 10),
+  // Each step of a preview: BinkConv wrote 3,789 frames of a 2:38 film at 720 lines in
+  // 36 s, so a step still running after five minutes is a dialog waiting for a click.
+  timeoutMs: Number.parseInt(process.env.BETHESDA_TOOLS_PREVIEW_TIMEOUT_MS ?? '300000', 10),
 });
 
 const pool = createWineSlotPool(WINEPREFIX_ROOT, WINE_SERVERS, PER_WINE);

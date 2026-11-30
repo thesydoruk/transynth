@@ -4,7 +4,7 @@
  * FFmpeg reads Bink 2 audio but has no decoder for its picture (`KB2g`), so RAD's
  * own `radvideo64.exe BinkConv` decodes it under Wine, as it does for BinkMix.
  * Writing an AVI needs a Video for Windows codec Wine does not have, so the frames
- * come out as a BMP sequence, already scaled to at most 720 lines (`/W /H`), and
+ * come out as a BMP sequence, already scaled to at most 720 lines (`/Scale`), and
  * FFmpeg encodes them with the sound the caller sends (the dub, or the original
  * narration): H.264 at constant quality 23, the fastest preset, on NVENC when the
  * container has a GPU and on libx264 when it has not. The stream is the one every
@@ -46,6 +46,11 @@ export const previewSize = (
   return { width: scaled - (scaled % 2), height: maxHeight };
 };
 
+/**
+ * `/NoAudio`: the frames need no sound, and BinkConv otherwise reads track 0, which
+ * the S.P.E.C.I.A.L. films lack (their tracks are 1–5) — it then waits on a "No sound
+ * found" dialog nobody can click. An unknown switch opens the help window the same way.
+ */
 export const binkConvArgs = (
   exe: string,
   inputBk2: string,
@@ -56,8 +61,8 @@ export const binkConvArgs = (
   'BinkConv',
   toWinePath(inputBk2),
   toWinePath(path.join(framesDir, 'f.bmp')),
-  `/W${size.width}`,
-  `/H${size.height}`,
+  `/Scale${size.width},${size.height}`,
+  '/NoAudio',
   '/O',
   '/AutoClose',
 ];
