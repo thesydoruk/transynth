@@ -60,6 +60,8 @@ const fakeDeps = (
     calls.push('remove');
     return true;
   },
+  // No speech track to read here: the ends stay as transcribed.
+  levels: async () => new Float32Array(),
 });
 
 describe('separateVideo', () => {
@@ -165,6 +167,32 @@ describe('separateVideo', () => {
     ]);
     expect(again[0]!.string_id).toBe(segments[0]!.string_id);
     expect(again[1]!.string_id).not.toBe(segments[1]!.string_id);
+  });
+
+  it('ends every phrase where the speech track goes quiet, not where the transcript stops', async () => {
+    const deps = fakeDeps(
+      [
+        { start: 0.5, end: 2, text: 'War.', speaker: 'SPEAKER_00' },
+        { start: 3, end: 4, text: 'War never changes.', speaker: 'SPEAKER_00' },
+      ],
+      [],
+    );
+    // Voice runs to 2.4 s and to 4.3 s; read from the downloaded speech track.
+    const read: string[] = [];
+    deps.levels = async (wav) => {
+      read.push(path.basename(wav));
+      const track = new Float32Array(600).fill(-80);
+      track.fill(-12, 50, 240);
+      track.fill(-12, 300, 430);
+      return track;
+    };
+    await separateVideo(db(), { videoId, srcLang: 'en', tgtLang: 'uk' }, deps);
+    expect(read).toEqual(['speech.wav']);
+    const segments = await listVideoSegments(db(), videoId, 'uk');
+    expect(segments.map((s) => [s.start_s, s.end_s])).toEqual([
+      [0.5, 2.4],
+      [3, 4.3],
+    ]);
   });
 
   it('with keepPhrases replaces the tracks and leaves the phrases, takes and status alone', async () => {
