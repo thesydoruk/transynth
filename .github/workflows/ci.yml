@@ -31,7 +31,7 @@ jobs:
     outputs:
       tested: ${{ steps.probe.outputs.tested }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         if: github.event_name == 'push'
         with:
           fetch-depth: 2
@@ -63,9 +63,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -115,7 +115,7 @@ jobs:
       FFMPEG_BRANCH: '8.1'
       FFMPEG_SHA256: 35168ba5f8edfa264eb2e2e3071d1b9d67d88ae667b665b284cb4be7f68ab23c
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # Speaker-reference tests cut real WAVs, as the runtime image does. A pinned
       # static build from GitHub releases, kept in the Actions cache: apt on the
@@ -139,7 +139,7 @@ jobs:
           echo "$HOME/.local/ffmpeg" >> "$GITHUB_PATH"
           ~/.local/ffmpeg/ffmpeg -version | head -1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -183,9 +183,9 @@ jobs:
     env:
       TEST_DATABASE_URL: postgresql://transynth:transynth@localhost:5432/transynth_test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -216,9 +216,9 @@ jobs:
       matrix:
         shard: [1, 2]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -247,7 +247,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -291,7 +291,7 @@ jobs:
       APP_IMAGE: ghcr.io/${{ github.repository }}
       TOOLS_IMAGE: ghcr.io/${{ github.repository }}-bethesda-tools
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
