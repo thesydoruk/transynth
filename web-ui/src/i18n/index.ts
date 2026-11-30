@@ -26,6 +26,8 @@ i18n
       en: { translation: en },
     },
     fallbackLng: 'uk',
+    // No sponsor banner in the browser console or in every test file's output.
+    showSupportNotice: false,
     interpolation: {
       escapeValue: false, // React already escapes by default
     },

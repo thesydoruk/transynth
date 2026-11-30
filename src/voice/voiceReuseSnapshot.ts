@@ -74,9 +74,12 @@ export const loadVoiceReuseSnapshot = async (
   try {
     paths = await loadModImportPaths(db, { modId });
   } catch (err) {
-    log.warn(
-      `Voice reuse: skip mod ${modId} (${err instanceof Error ? err.message : String(err)})`,
-    );
+    const message = err instanceof Error ? err.message : String(err);
+    // A mod never imported from files has no takes to reuse: nothing is wrong with it.
+    // Files that went missing after an import are, and stay a warning.
+    if (/No import job found/.test(message))
+      log.debug(`Voice reuse: skip mod ${modId} (${message})`);
+    else log.warn(`Voice reuse: skip mod ${modId} (${message})`);
     return null;
   }
 

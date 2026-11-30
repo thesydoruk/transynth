@@ -28,8 +28,11 @@ afterEach(() => {
 const makeOverlayDb = (
   rows: Array<{ lstring_id: number; signature: string; path: string; export_text: string }>,
 ): Tx => {
+  // Only the STRINGS overlay gets the rows: the voice, Interface and MCM collectors read
+  // other columns, and handing them these sent them scanning /tmp and calling
+  // toUpperCase on fields the rows do not have.
   return {
-    query: async () => ({ rows }),
+    query: async (sql: string) => ({ rows: /s\.lstring_id IS NOT NULL/.test(sql) ? rows : [] }),
   } as unknown as Tx;
 };
 
