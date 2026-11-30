@@ -33,6 +33,9 @@ import { parseRouteId } from '../parseRouteId';
 /** The hosts the media tab shows a light for: separation, ASR, TTS, the Bink mixer. */
 const VIDEO_SERVICE_KINDS = ['separate', 'asr', 'tts', 'tools'] as const;
 
+/** A video in one of these is going through a job the list can show the progress of. */
+const BUSY_STATUSES = new Set(['separating', 'dubbing', 'packing']);
+
 const NO_PHRASES: VideoPhraseCounts = { total: 0, translated: 0, takes: 0, overrun: 0 };
 
 /** A job a video is going through, as the media tab shows its progress. */
@@ -91,12 +94,15 @@ export const registerModVideoRoutes = async (app: FastifyInstance, db: Tx) => {
       const modId = parseRouteId(req.params.id);
       if (modId === null) return reply.code(400).send({ error: 'Invalid mod id' });
       const tgtLang = req.query.tgtLang?.trim() || CONFIG.defaultTgtLang;
-      const [assets, services, phrases, jobs] = await Promise.all([
+      const [assets, services, phrases] = await Promise.all([
         listVideoAssets(db, modId),
         probeKindsHealthy(VIDEO_SERVICE_KINDS),
         countVideoPhrases(db, modId, tgtLang),
-        runningVideoJobs(modId),
       ]);
+      // Redis is asked only while a video is busy: an idle list never opens a queue connection.
+      const jobs = assets.some((asset) => BUSY_STATUSES.has(asset.status))
+        ? await runningVideoJobs(modId)
+        : new Map<number, VideoJob>();
       return {
         assets: assets.map((asset) => ({
           ...asset,
