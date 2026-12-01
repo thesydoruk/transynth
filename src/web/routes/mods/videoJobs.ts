@@ -28,12 +28,28 @@ import { resolveVideoAudioPath, videoFile } from '../../../video/audioStore';
 import { getVideoAssetOfMod, setVideoAssetStatus } from '../../../video/db';
 import { parseDubScope } from '../../../video/dub';
 import { listVideoSegments } from '../../../video/segments';
+import { VIDEO_BUSY_STATUSES, type VideoAssetRow } from '../../../video/types';
 import { parseRouteId } from '../parseRouteId';
 
 /** audio-intel's two faces: the batch lane that separates and the ASR behind it. */
 export const SEPARATE_NEEDS = ['separate', 'asr'] as const;
 
-const BUSY_STATUSES = new Set(['separating', 'dubbing', 'packing']);
+/** Queue a `video-dub` for one asset and mark it busy; the caller has checked it may start. */
+export const queueVideoDub = async (
+  db: Tx,
+  asset: VideoAssetRow,
+  scope: string,
+  tgtLang: string,
+): Promise<number> => {
+  const params = { videoId: asset.id, tgtLang, scope };
+  const jobId = await startBackgroundJob(
+    { kind: 'video-dub', modId: asset.mod_id, params },
+    { videoId: asset.id, stage: 'queued' },
+  );
+  await setVideoAssetStatus(db, asset.id, 'dubbing');
+  log.info(`Video #${asset.id} ${asset.file_name}: dub job #${jobId} (${scope})`);
+  return jobId;
+};
 
 type VideoParams = { id: string; videoId: string };
 
@@ -55,7 +71,7 @@ export const registerModVideoJobRoutes = async (app: FastifyInstance, db: Tx) =>
     if (!asset.audio_rel_path) {
       return reply.code(409).send({ error: 'The agent has not uploaded the video yet' });
     }
-    if (BUSY_STATUSES.has(asset.status)) {
+    if (VIDEO_BUSY_STATUSES.has(asset.status)) {
       return reply.code(409).send({ error: `Video is ${asset.status}` });
     }
     const health = await probeKindsHealthy(SEPARATE_NEEDS);
@@ -90,7 +106,7 @@ export const registerModVideoJobRoutes = async (app: FastifyInstance, db: Tx) =>
         return reply.code(400).send({ error: 'scope must be all, changed or segment:<idx>' });
       const asset = await getVideoAssetOfMod(db, ...pair);
       if (!asset) return reply.code(404).send({ error: 'Not found' });
-      if (BUSY_STATUSES.has(asset.status)) {
+      if (VIDEO_BUSY_STATUSES.has(asset.status)) {
         return reply.code(409).send({ error: `Video is ${asset.status}` });
       }
       if (asset.status === 'registered' || asset.status === 'uploaded') {
@@ -99,17 +115,12 @@ export const registerModVideoJobRoutes = async (app: FastifyInstance, db: Tx) =>
       const health = await probeKindsHealthy(['tts']);
       if (!health.tts)
         return reply.code(409).send({ error: 'No healthy tts host', missing: 'tts' });
-      const params = {
-        videoId: asset.id,
-        tgtLang: req.body?.tgtLang?.trim() || CONFIG.defaultTgtLang,
-        scope: req.body?.scope ?? 'changed',
-      };
-      const jobId = await startBackgroundJob(
-        { kind: 'video-dub', modId: asset.mod_id, params },
-        { videoId: asset.id, stage: 'queued' },
+      const jobId = await queueVideoDub(
+        db,
+        asset,
+        req.body?.scope ?? 'changed',
+        req.body?.tgtLang?.trim() || CONFIG.defaultTgtLang,
       );
-      await setVideoAssetStatus(db, asset.id, 'dubbing');
-      log.info(`Video #${asset.id} ${asset.file_name}: dub job #${jobId} (${params.scope})`);
       return reply.send({ ok: true, jobId, videoId: asset.id });
     },
   );
@@ -119,7 +130,7 @@ export const registerModVideoJobRoutes = async (app: FastifyInstance, db: Tx) =>
     if (!pair) return reply.code(400).send({ error: 'Invalid id' });
     const asset = await getVideoAssetOfMod(db, ...pair);
     if (!asset) return reply.code(404).send({ error: 'Not found' });
-    if (BUSY_STATUSES.has(asset.status)) {
+    if (VIDEO_BUSY_STATUSES.has(asset.status)) {
       return reply.code(409).send({ error: `Video is ${asset.status}` });
     }
     if (!asset.dub_rel_path || !asset.dub_version) {

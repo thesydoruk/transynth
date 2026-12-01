@@ -9,7 +9,9 @@ import {
 } from '../../../worker/src/api/jobStatus';
 import { startJobSse } from '../../../worker/src/api/startJobSse';
 import { clampTtsRetries, clampTtsRetryBelow } from '../../tts/ttsSynthesisParams';
+import { listVideoAssetsToDub } from '../../video/dub/pending';
 import type { VoiceResynthJobInput } from '../../voice/voiceResynth';
+import { queueVideoDub } from './mods/videoJobs';
 
 type VoiceGenerateBody = {
   srcLang?: string;
@@ -57,6 +59,8 @@ export const parseVoiceResynthBody = (
 export const modVoiceGenerateRoutes = async (app: FastifyInstance, db: Tx) => {
   // POST /api/mods/:modId/voice-generate — `scope=all` wipes this mod's voice, then runs
   // missing; `scope=low-similarity` re-synthesizes takes scored below `similarityBelow`.
+  // Plain "missing" (no speaker) also queues a `changed` dub for each of the mod's videos
+  // and sounds with a translated phrase lacking a current take.
   app.post<{
     Params: { modId: string };
     Body: VoiceGenerateBody;
@@ -92,6 +96,15 @@ export const modVoiceGenerateRoutes = async (app: FastifyInstance, db: Tx) => {
     const mod = modRows[0];
     if (!mod) return reply.code(404).send({ error: 'Mod not found' });
 
+    // Videos and sounds are not voice files, so the voice job never sees them: "Missing
+    // only" dubs those whose translated phrases have no current take alongside it.
+    const mediaDubJobs: number[] = [];
+    if (!resetVoice && !resynth && !speakerKey) {
+      for (const asset of await listVideoAssetsToDub(db, modId, targetLang)) {
+        mediaDubJobs.push(await queueVideoDub(db, asset, 'changed', targetLang));
+      }
+    }
+
     await startJobSse(req, reply, {
       data: {
         kind: 'voice-generate',
@@ -107,7 +120,7 @@ export const modVoiceGenerateRoutes = async (app: FastifyInstance, db: Tx) => {
           ...(resynth ?? {}),
         },
       },
-      initialSnapshotData: { written: 0, skipped: 0, warningCount: 0 },
+      initialSnapshotData: { written: 0, skipped: 0, warningCount: 0, mediaDubJobs },
     });
   });
 

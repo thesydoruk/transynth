@@ -14,6 +14,7 @@ const { replaceVideoSegments, listVideoSegments } = await import('../../segments
 const { syncVideoRecords } = await import('../../videoRecords');
 const { videoAudioRelPath, resolveVideoAudioPath } = await import('../../audioStore');
 const { dubVideo } = await import('..');
+const { listVideoAssetsToDub } = await import('../pending');
 const { disposeServicePools } = await import('../../../services/pools');
 
 /** A 16-bit mono WAV of `seconds` at 22.05 kHz (silence), enough for wavDurationSec. */
@@ -160,5 +161,39 @@ describe('dubVideo', () => {
     expect(second).toMatchObject({ synthesized: 1, takes: 2 });
     expect(synthesized).toEqual(['Війна не міняється. <- War never changes. | War. | The end.']);
     expect(second.dubVersion).not.toBe(first.dubVersion);
+  });
+
+  it('lists a video for "Missing only" while a translated phrase lacks a current take', async () => {
+    const modId = (await getVideoAsset(db(), videoId))!.mod_id;
+    const due = async () => (await listVideoAssetsToDub(db(), modId, 'uk')).map((a) => a.id);
+    expect(await due()).toEqual([videoId]);
+
+    const ffmpeg = async (args: string[]) => {
+      const out = args[args.length - 1]!;
+      if (out !== '-') {
+        fs.mkdirSync(path.dirname(out), { recursive: true });
+        fs.writeFileSync(out, wavOf(1));
+      }
+      return { stdout: '', stderr: '' };
+    };
+    const synthesize = async () => ({ wav: wavOf(1), voiceSimilarity: 0.5, takes: 1 });
+    await dubVideo(db(), {
+      videoId,
+      tgtLang: 'uk',
+      scope: { kind: 'changed' },
+      ffmpeg,
+      synthesize,
+    });
+    // The untranslated phrase has nothing to say, so it does not keep the video listed.
+    expect(await due()).toEqual([]);
+
+    await db().query(
+      `UPDATE translations SET text = 'Війна не міняється.' WHERE src_string_id = $1`,
+      [stringIds[1]],
+    );
+    expect(await due()).toEqual([videoId]);
+    // A video a job already holds is left to that job.
+    await db().query(`UPDATE video_assets SET status = 'dubbing' WHERE id = $1`, [videoId]);
+    expect(await due()).toEqual([]);
   });
 });
