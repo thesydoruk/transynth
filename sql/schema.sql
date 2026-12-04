@@ -862,7 +862,7 @@ ALTER TABLE voice_clip_effort ADD COLUMN IF NOT EXISTS tag_override TEXT;
 -- NULL `analyzed_at` tells analysis the take still has to be measured.
 ALTER TABLE voice_clip_effort ALTER COLUMN analyzed_at DROP NOT NULL;
 
--- Which analyzer measured the take (`analyzer` of voice-fx `POST /v1/analyze`) and all it
+-- Which analyzer measured the take (`analyzer` of voice-fx `POST /v1/measure-take`) and all it
 -- reported, by the service's own names. A take measured by another analyzer than the one the
 -- rules expect counts as not measured: rows from before the service have NULL here and are
 -- measured again by the next analysis, their tags staying in force until it finishes.
