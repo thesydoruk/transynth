@@ -52,6 +52,7 @@ export const createCreationEngineVoiceAdapter = (
 ): GameVoiceAdapter => ({
   sourceExtension: takes.extension,
   takes,
+  designedVoices: true,
   markupStyle: BETHESDA_VOICE_MARKUP,
 
   isLocalizedVoicePath: (normalizedRelPath) => /(^|\/)sound\/voice(\/|$)/.test(normalizedRelPath),

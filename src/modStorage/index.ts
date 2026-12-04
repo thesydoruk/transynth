@@ -1,4 +1,11 @@
 export {
+  convertedClipPath,
+  convertedClipsDir,
+  designedVoiceRoot,
+  voiceDesignAudioPath,
+  type ConvertedClipKey,
+} from './designedVoicePaths';
+export {
   ensureModStorageDir,
   modImportExtractDir,
   modImportLocalizeDir,

@@ -1,6 +1,12 @@
 export * from './types';
 export { BASE } from './client';
-export { voiceAudioUrl, voiceTranslationAudioUrl, voiceRegeneratePreviewUrl } from './voiceUrls';
+export {
+  voiceAudioUrl,
+  voiceTranslationAudioUrl,
+  voiceRegeneratePreviewUrl,
+  designedVoiceClipUrl,
+  designedVoiceSampleUrl,
+} from './voiceUrls';
 export type { VoiceRegenerateParams, VoiceRegeneratePreview } from './types/pexVoice';
 
 import { modsEndpoints } from './endpoints/mods';
@@ -29,6 +35,7 @@ import { voiceGenerateEndpoints } from './endpoints/voiceGenerate';
 import { voiceEffortAnalysisEndpoints } from './endpoints/voiceEffortAnalysis';
 import { voiceEffortEndpoints } from './endpoints/voiceEffort';
 import { voiceTakesEndpoints } from './endpoints/voiceTakes';
+import { designedVoicesEndpoints } from './endpoints/designedVoices';
 import { modAiJobsEndpoints } from './endpoints/modAiJobs';
 import { exportsEndpoints } from './endpoints/exports';
 import { vortexEndpoints } from './endpoints/vortex';
@@ -63,6 +70,7 @@ export const api = {
   voiceEffortAnalysis: voiceEffortAnalysisEndpoints,
   voiceEffort: voiceEffortEndpoints,
   voiceTakes: voiceTakesEndpoints,
+  designedVoices: designedVoicesEndpoints,
   modAiJobs: modAiJobsEndpoints,
   exports: exportsEndpoints,
   vortex: vortexEndpoints,

@@ -26,7 +26,7 @@ hosts:
     ssh: valerii@192.168.50.140
     gpus:
       - { index: 0, name: RTX 5090, vramMb: 32607 }
-    allow: [llm, embed, tts, asr, separate, tools]
+    allow: [llm, embed, tts, asr, separate, tools, vc, voice-design]
 
   # The pipeline host itself: no GPU in the fleet (its services stay configured by env),
   # only the CPU-side bethesda-tools. The controller runs here and reaches the host over
@@ -34,7 +34,7 @@ hosts:
   - name: pipeline
     ssh: root@192.168.50.161
     gpus: []
-    allow: [tools]
+    allow: [tools, voice-fx]
 
 services:
   # vLLM Gemma 4 26B-A4B at --gpu-memory-utilization 0.90: ~29.3 GB, nothing fits beside it.
@@ -56,7 +56,7 @@ services:
     startTimeoutSec: 600
 
   # Fish Speech is an engine (`vllm`, --gpu-memory-utilization 0.72) plus a gateway
-  # (`server`, depends on the engine being healthy). Measured 2026-10-22: 25.5 GB together.
+  # (`server`, depends on the engine being healthy). Measured 2026-12-03: about 28 GB together.
   - name: fish-speech
     kinds: [tts]
     host: gaming-pc
@@ -67,10 +67,45 @@ services:
     release: v0.7.0
     url: http://192.168.50.140:8080
     maxParallel: 12 # the server allows 24 (FISH_SPEECH_MAX_CONCURRENT_REQUESTS); vLLM batches them
-    vramMb: 25600
+    vramMb: 28000
     priority: 5
     idleUnloadSec: 300
     startTimeoutSec: 900
+
+  # seed-vc (services/seed-vc) converts a recorded line into a designed voice. Measured
+  # 2026-12-03: 2 GB of models and 0.3 GB per batch row, 3.6 GB at a batch of four; the figure
+  # leaves headroom. It does not fit beside Fish Speech, so the two take turns: one leaves
+  # once its queue is empty for `idleUnloadSec`. It starts in under a minute, so it goes first.
+  - name: seed-vc
+    kinds: [vc]
+    host: gaming-pc
+    gpu: 0
+    compose:
+      dir: /home/valerii/seed-vc
+      services: [server]
+    url: http://192.168.50.140:8096
+    maxParallel: 8
+    vramMb: 6000
+    priority: 4
+    idleUnloadSec: 120
+    startTimeoutSec: 600
+
+  # voice-design (services/voice-design): Qwen3-TTS VoiceDesign makes a voice from a
+  # description, ECAPA measures it. Measured 2026-12-03: 4 GB loaded, 11.6 GB while a batch
+  # of eight is generated. It fits beside seed-vc, not beside Fish Speech.
+  - name: voice-design
+    kinds: [voice-design]
+    host: gaming-pc
+    gpu: 0
+    compose:
+      dir: /home/valerii/voice-design-svc
+      services: [server]
+    url: http://192.168.50.140:8097
+    maxParallel: 16
+    vramMb: 12000
+    priority: 3
+    idleUnloadSec: 120
+    startTimeoutSec: 600
 
   # audio-intel ≥ 2.2 with SEPARATE_ENABLED=1 serves both asr and separate.
   - name: audio-intel
@@ -126,3 +161,24 @@ services:
     maxParallel: 8
     priority: 1
     startTimeoutSec: 300
+
+  # voice-fx (its own repository, thesydoruk/voice-fx) puts a speaker's effect over a
+  # finished take (`creature` for a super mutant) and measures original takes for the
+  # vocal effort analysis (pitch, brightness). CPU-only and small: about 0.2 s of one core per effect, 35 ms per measured
+  # take. No job declares it as demand (a voice job calls it only for speakers that have an
+  # effect, the analysis waits for it itself), so `keep: true` holds it up, as with
+  # bethesda-tools. `compose.dir` is a clone of that repository; `release` deploys its tag.
+  # A fit (`POST /v1/fit`, not called by Transynth yet) takes a quarter of the cores and
+  # about 5 GB for five minutes.
+  - name: voice-fx
+    kinds: [voice-fx]
+    host: pipeline
+    keep: true
+    compose:
+      dir: /root/Source/voice-fx
+      services: [server]
+    release: v0.4.0
+    url: http://192.168.50.161:8098
+    maxParallel: 8
+    priority: 1
+    startTimeoutSec: 120

@@ -118,6 +118,9 @@ export class ServiceRegistry {
       asr: this.endpoints('asr'),
       separate: this.endpoints('separate'),
       tools: this.endpoints('tools'),
+      vc: this.endpoints('vc'),
+      'voice-design': this.endpoints('voice-design'),
+      'voice-fx': this.endpoints('voice-fx'),
     };
   }
 

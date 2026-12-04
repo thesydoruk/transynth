@@ -10,6 +10,11 @@ import { isDependencyUnavailableError } from '../pipeline/errors';
 import { getJobRuntime } from '../pipeline/jobRuntime';
 import { ensureDependencyHealthy } from '../pipeline/waitForHealthy';
 import { checkTtsHealth, synthesizeWav, type TtsSynthesisParams } from '../tts/ttsClient';
+import {
+  applyDesignedVoiceEffect,
+  designedVoiceStamp,
+  loadActiveDesignedVoices,
+} from './designed/activeDesignedVoices';
 import { resolveVoiceRootRel } from './discoverVoiceFiles';
 import {
   loadVoiceSources,
@@ -133,6 +138,7 @@ export const synthesizeModVoiceLineBuffers = async (
   const mod = await loadImportedMod(db, opts.modId);
   const game = opts.game ?? mod.game;
   const speakerKey = voiceSpeakerKey(entry, voiceRootRel);
+  const designedVoices = await loadActiveDesignedVoices(db, game);
   const effortTag =
     opts.effortTag !== undefined
       ? opts.effortTag
@@ -155,6 +161,7 @@ export const synthesizeModVoiceLineBuffers = async (
     edid: row.edid,
     effortTag,
     soundTags: await soundTagsSwitchedOn(db, game),
+    voice: designedVoiceStamp(designedVoices, speakerKey),
   });
   if (prepared.action === 'skip') {
     return {
@@ -220,6 +227,7 @@ export const synthesizeModVoiceLineBuffers = async (
       referenceMode,
       voiceSources,
       getSiblingEntries: () => siblings,
+      designedVoices,
     });
 
     // TTS may speak against a different reference transcript than the line
@@ -241,7 +249,7 @@ export const synthesizeModVoiceLineBuffers = async (
     const speakerSexOf = await loadTakeSpeakerSexResolver(db, opts.modId, takes);
     const built = await takes.build({
       game,
-      ttsWav: tts.wav,
+      ttsWav: await applyDesignedVoiceEffect(tts.wav, designedVoices, speakerKey),
       workDir,
       fileName: entry.fileName,
       text: prepared.text,

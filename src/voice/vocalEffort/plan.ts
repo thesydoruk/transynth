@@ -1,4 +1,4 @@
-import { buildSpeakerBaseline, effortZScores, type SpeakerBaseline } from './baseline';
+import { buildSpeakerBaseline, effortLift, effortZScores, type SpeakerBaseline } from './baseline';
 import { decideVocalEffort, hasEffortCue, markedEffortTag, type EffortDecision } from './decide';
 import type { EffortFeatures } from './features';
 
@@ -80,11 +80,17 @@ export const planVocalEffort = (clips: readonly EffortClip[]): Map<string, Effor
   for (const clip of clips) {
     if (!clip.speakable) continue;
     const baseline = baselines.get(clip.speakerKey);
-    const acoustic = baseline && clip.features ? effortZScores(clip.features, baseline) : null;
-    if (!acoustic && !markedEffortTag(clip.sourceText)) continue;
+    const measured = baseline && clip.features ? { baseline, features: clip.features } : null;
+    if (!measured && !markedEffortTag(clip.sourceText)) continue;
     decisions.set(
       clip.key,
-      decideVocalEffort({ acoustic, sourceText: clip.sourceText, scriptNote: clip.actorNote }),
+      decideVocalEffort({
+        acoustic: measured && effortZScores(measured.features, measured.baseline),
+        lift: measured && effortLift(measured.features, measured.baseline),
+        brightnessDb: measured?.features.brightnessDb,
+        sourceText: clip.sourceText,
+        scriptNote: clip.actorNote,
+      }),
     );
   }
   return decisions;

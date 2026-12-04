@@ -19,6 +19,8 @@ type GameTtsMatchTogglesProps = {
   vocalEffort: boolean;
   /** Whether the game's dub can carry sound tags; without it the switch is not offered. */
   soundTags: boolean;
+  /** Whether the game's dub can use designed voices; without it the switch is not offered. */
+  designedVoices: boolean;
   value: GameTtsMatchSettings;
   disabled?: boolean;
   onChange: (patch: Partial<GameTtsMatchSettings>) => void;
@@ -29,6 +31,7 @@ export const GameTtsMatchToggles = ({
   gameId,
   vocalEffort,
   soundTags,
+  designedVoices,
   value,
   disabled,
   onChange,
@@ -43,7 +46,7 @@ export const GameTtsMatchToggles = ({
     staleTime: 30_000,
   });
 
-  const toggle = (field: keyof GameTtsMatchSettings) => {
+  const toggle = (field: (typeof GAME_TTS_MATCH_TOGGLES)[number]['field']) => {
     const next = !value[field];
     // Either way the switch makes takes stale: on, those of lines with a tag; off, the
     // ones made with it. For a game that cannot be analyzed it changes nothing.
@@ -89,6 +92,27 @@ export const GameTtsMatchToggles = ({
           </div>
         );
       })}
+      {designedVoices && (
+        <div className={controlS.settingRow}>
+          <div className={controlS.settingInfo}>
+            <span className={controlS.settingLabel}>{t('settings.voice.designedVoices')}</span>
+            <span className={parentS.fieldNote}>{t('settings.voice.designedVoicesDesc')}</span>
+          </div>
+          <label className={controlS.toggle}>
+            <input
+              type="checkbox"
+              checked={value.voiceSource === 'designed'}
+              disabled={disabled}
+              onChange={() =>
+                onChange({
+                  voiceSource: value.voiceSource === 'designed' ? 'original' : 'designed',
+                })
+              }
+            />
+            <span className={controlS.toggleTrack} />
+          </label>
+        </div>
+      )}
       {confirmEffortTags != null && (
         <ConfirmModal
           title={t(

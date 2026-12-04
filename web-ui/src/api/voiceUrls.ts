@@ -36,6 +36,23 @@ export const voiceTranslationAudioUrl = (
     t: String(Date.now()),
   });
 
+/** The original take of a line converted into its speaker's designed voice (English). */
+export const designedVoiceClipUrl = (
+  modId: number,
+  lineKey: string,
+  variant: number,
+  speakerKey?: string,
+  originPlugin?: string,
+): string =>
+  appendQuery(`${BASE}/api/mods/${modId}/designed-voices/clip/${lineKey}/${variant}`, {
+    speakerKey,
+    originPlugin,
+  });
+
+/** The sample a designed voice is kept as. */
+export const designedVoiceSampleUrl = (modId: number, designId: number): string =>
+  `${BASE}/api/mods/${modId}/designed-voices/${designId}/audio`;
+
 export const voiceRegeneratePreviewUrl = (
   modId: number,
   sessionId: string,

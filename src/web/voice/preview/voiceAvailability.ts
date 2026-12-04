@@ -1,4 +1,8 @@
 import type { Tx } from '../../../db';
+import {
+  designedVoiceStamp,
+  loadActiveDesignedVoices,
+} from '../../../voice/designed/activeDesignedVoices';
 import { resolveVoiceRootRel } from '../../../voice/discoverVoiceFiles';
 import {
   loadVoiceSourcesDetailed,
@@ -67,6 +71,7 @@ export const listVoiceAvailabilityForMod = async (
   const voiceRootRel = resolveVoiceRootRel(resolved.ctx.pluginRel);
   const effortTags = await loadActiveVoiceEffortTags(db, modId, mod.game);
   const soundTags = await soundTagsSwitchedOn(db, mod.game);
+  const designedVoices = await loadActiveDesignedVoices(db, mod.game);
   const source: string[] = [];
   const translation: string[] = [];
   const stale: string[] = [];
@@ -120,6 +125,7 @@ export const listVoiceAvailabilityForMod = async (
         entry.originPlugin,
       ),
       soundTags,
+      voice: designedVoiceStamp(designedVoices, voiceSpeakerKey(entry, voiceRootRel)),
     });
     if (prepared.action !== 'synthesize') continue;
     const payloadVersion = voiceTtsPayloadVersionFromPrepared(prepared, resolved.targetLang);

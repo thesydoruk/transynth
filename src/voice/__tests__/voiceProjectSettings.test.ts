@@ -31,7 +31,13 @@ describe('voiceProjectSettings', () => {
         {
           ...SETTING_DEFAULTS,
           'voice.game_tts': {
-            fo4: { matchLoudness: false, matchTiming: false, effortTags: false, soundTags: false },
+            fo4: {
+              matchLoudness: false,
+              matchTiming: false,
+              effortTags: false,
+              soundTags: false,
+              voiceSource: 'original',
+            },
           },
         },
         'fo4',
@@ -47,7 +53,13 @@ describe('voiceProjectSettings', () => {
         {
           ...SETTING_DEFAULTS,
           'voice.game_tts': {
-            fo4: { matchLoudness: false, matchTiming: false, effortTags: false, soundTags: false },
+            fo4: {
+              matchLoudness: false,
+              matchTiming: false,
+              effortTags: false,
+              soundTags: false,
+              voiceSource: 'original',
+            },
           },
         },
         'disco',

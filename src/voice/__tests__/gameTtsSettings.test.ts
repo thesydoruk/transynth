@@ -16,13 +16,37 @@ describe('normalizeGameTtsSettings', () => {
     expect(
       normalizeGameTtsSettings({
         fo4: { matchLoudness: false },
-        disco: { matchLoudness: true, matchTiming: false, effortTags: false, soundTags: false },
-        '': { matchLoudness: false, matchTiming: false, effortTags: false, soundTags: false },
+        disco: {
+          matchLoudness: true,
+          matchTiming: false,
+          effortTags: false,
+          soundTags: false,
+          voiceSource: 'original',
+        },
+        '': {
+          matchLoudness: false,
+          matchTiming: false,
+          effortTags: false,
+          soundTags: false,
+          voiceSource: 'original',
+        },
         bad: 'nope',
       }),
     ).toEqual({
-      fo4: { matchLoudness: false, matchTiming: true, effortTags: false, soundTags: false },
-      disco: { matchLoudness: true, matchTiming: false, effortTags: false, soundTags: false },
+      fo4: {
+        matchLoudness: false,
+        matchTiming: true,
+        effortTags: false,
+        soundTags: false,
+        voiceSource: 'original',
+      },
+      disco: {
+        matchLoudness: true,
+        matchTiming: false,
+        effortTags: false,
+        soundTags: false,
+        voiceSource: 'original',
+      },
     });
   });
 });
@@ -32,13 +56,29 @@ describe('gameTtsMatchFor', () => {
     expect(gameTtsMatchFor({}, 'fo4')).toEqual(GAME_TTS_MATCH_DEFAULTS);
     expect(
       gameTtsMatchFor(
-        { fo4: { matchLoudness: false, matchTiming: false, effortTags: false, soundTags: false } },
+        {
+          fo4: {
+            matchLoudness: false,
+            matchTiming: false,
+            effortTags: false,
+            soundTags: false,
+            voiceSource: 'original',
+          },
+        },
         'disco',
       ),
     ).toEqual(GAME_TTS_MATCH_DEFAULTS);
     expect(
       gameTtsMatchFor(
-        { fo4: { matchLoudness: false, matchTiming: true, effortTags: false, soundTags: false } },
+        {
+          fo4: {
+            matchLoudness: false,
+            matchTiming: true,
+            effortTags: false,
+            soundTags: false,
+            voiceSource: 'original',
+          },
+        },
         null,
       ),
     ).toEqual(GAME_TTS_MATCH_DEFAULTS);
@@ -47,7 +87,15 @@ describe('gameTtsMatchFor', () => {
   it('returns the stored flags for that game', () => {
     expect(
       gameTtsMatchFor(
-        { fo4: { matchLoudness: false, matchTiming: false, effortTags: true, soundTags: true } },
+        {
+          fo4: {
+            matchLoudness: false,
+            matchTiming: false,
+            effortTags: true,
+            soundTags: true,
+            voiceSource: 'designed',
+          },
+        },
         'fo4',
       ),
     ).toEqual({
@@ -55,7 +103,18 @@ describe('gameTtsMatchFor', () => {
       matchTiming: false,
       effortTags: true,
       soundTags: true,
+      voiceSource: 'designed',
     });
+  });
+
+  it('keeps a known voice source and falls back to the original voices otherwise', () => {
+    expect(normalizeGameTtsSettings({ fo4: { voiceSource: 'designed' } }).fo4?.voiceSource).toBe(
+      'designed',
+    );
+    expect(normalizeGameTtsSettings({ fo4: { voiceSource: 'cloned' } }).fo4?.voiceSource).toBe(
+      'original',
+    );
+    expect(normalizeGameTtsSettings({ fo4: {} }).fo4?.voiceSource).toBe('original');
   });
 
   it('keeps sound tags off until a game switches them on', () => {

@@ -19,6 +19,12 @@ export type ReuseVoiceLineKey = {
    * text with them. Donor and dest are of one game: it never tells lines apart.
    */
   soundTags?: boolean;
+  /**
+   * Stamp of the speaker's designed voice when the line's game uses designed
+   * voices (`designedVoiceStamp`). One speaker has one voice: like `soundTags`
+   * it never tells a donor from its dest, it only enters the stamp.
+   */
+  voice?: string | null;
 };
 
 export type ReuseVoiceDestLine = ReuseVoiceLineKey & {

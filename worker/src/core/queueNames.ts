@@ -13,6 +13,8 @@ export const LLM_QUEUE_NAME = QUEUE_NAME_BY_ID.llm;
 export const VOICE_QUEUE_NAME = QUEUE_NAME_BY_ID.tts;
 const ASR_QUEUE_NAME = QUEUE_NAME_BY_ID.asr;
 const SEPARATE_QUEUE_NAME = QUEUE_NAME_BY_ID.separate;
+const VC_QUEUE_NAME = QUEUE_NAME_BY_ID.vc;
+const DESIGN_QUEUE_NAME = QUEUE_NAME_BY_ID.design;
 
 /** Dedicated queues first so unfinished-job lookups prefer the post-migration copy. */
 export const ALL_QUEUE_NAMES = [
@@ -20,6 +22,8 @@ export const ALL_QUEUE_NAMES = [
   LLM_QUEUE_NAME,
   ASR_QUEUE_NAME,
   SEPARATE_QUEUE_NAME,
+  VC_QUEUE_NAME,
+  DESIGN_QUEUE_NAME,
   JOBS_QUEUE_NAME,
 ] as const;
 

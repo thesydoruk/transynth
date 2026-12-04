@@ -1,13 +1,13 @@
 /**
  * Stored vocal effort of a mod's original takes (`voice_clip_effort`).
  *
- * Features are measured once per take — decoding 116,000 takes of a base game
- * is the slow part. Strength and tag are derived, and are rewritten whenever
- * the mod is analyzed again. Keys are {@link voiceSynthesisStateKey}s, the
+ * Features are measured once per take and per analyzer — decoding 116,000
+ * takes of a base game is the slow part. Strength and tag are derived, and are
+ * rewritten whenever the mod is analyzed again. Keys are {@link voiceSynthesisStateKey}s, the
  * same as the synthesis stamps of the takes.
  */
 import type { Tx } from '../db';
-import type { EffortFeatures, EffortTag } from './vocalEffort';
+import { EFFORT_ANALYZER, type EffortFeatures, type EffortTag } from './vocalEffort';
 import { normalizeVoiceOrigin } from './voiceOrigin';
 import { normalizeVoiceSpeakerKey, voiceSynthesisStateKey } from './voiceSynthesisState';
 
@@ -30,13 +30,15 @@ const asTag = (value: string | null): EffortTag | null =>
   TAGS.includes(value as EffortTag) ? (value as EffortTag) : null;
 
 /**
- * Features of every take analyzed so far; null for a take that could not be measured.
- * A row a person created by choosing a tag for a take never analyzed is left out, so
- * the next analysis still measures that take.
+ * Features of every take `analyzer` has measured so far; null for a take that could not
+ * be measured. Left out, so that the next analysis measures them: a take measured by
+ * another analyzer (its numbers mean something else), and a row a person created by
+ * choosing a tag for a take never analyzed.
  */
 export const loadClipEffortFeatures = async (
   db: Tx,
   modId: number,
+  analyzer: string = EFFORT_ANALYZER,
 ): Promise<Map<string, EffortFeatures | null>> => {
   const { rows } = await db.query<{
     origin_plugin: string;
@@ -50,8 +52,8 @@ export const loadClipEffortFeatures = async (
     `SELECT origin_plugin, speaker_key, line_key, variant,
             f0_median_st, brightness_db, voiced_ratio
        FROM voice_clip_effort
-      WHERE mod_id = $1 AND analyzed_at IS NOT NULL`,
-    [modId],
+      WHERE mod_id = $1 AND analyzed_at IS NOT NULL AND analyzer = $2`,
+    [modId, analyzer],
   );
   const features = new Map<string, EffortFeatures | null>();
   for (const row of rows) {
@@ -70,21 +72,25 @@ export const loadClipEffortFeatures = async (
   return features;
 };
 
-/** Insert or replace the rows of the given takes. */
+/**
+ * Insert or replace the rows of the given takes, whose features `analyzer` measured.
+ * What else the analyzer reported for a take (`measures`) is left as it is.
+ */
 export const saveClipEffort = async (
   db: Tx,
   modId: number,
   rows: readonly ClipEffortRow[],
+  analyzer: string = EFFORT_ANALYZER,
 ): Promise<void> => {
   for (let start = 0; start < rows.length; start += SAVE_CHUNK) {
     const chunk = rows.slice(start, start + SAVE_CHUNK);
     await db.query(
       `INSERT INTO voice_clip_effort (
          mod_id, origin_plugin, speaker_key, line_key, variant,
-         f0_median_st, brightness_db, voiced_ratio, strength, tag, analyzed_at
+         f0_median_st, brightness_db, voiced_ratio, strength, tag, analyzer, analyzed_at
        )
        SELECT $1, t.origin_plugin, t.speaker_key, t.line_key, t.variant,
-              t.f0_median_st, t.brightness_db, t.voiced_ratio, t.strength, t.tag, NOW()
+              t.f0_median_st, t.brightness_db, t.voiced_ratio, t.strength, t.tag, $11::text, NOW()
          FROM UNNEST(
            $2::text[], $3::text[], $4::text[], $5::int[],
            $6::float8[], $7::float8[], $8::float8[], $9::float8[], $10::text[]
@@ -97,6 +103,7 @@ export const saveClipEffort = async (
          voiced_ratio = EXCLUDED.voiced_ratio,
          strength = EXCLUDED.strength,
          tag = EXCLUDED.tag,
+         analyzer = EXCLUDED.analyzer,
          analyzed_at = NOW()`,
       [
         modId,
@@ -109,6 +116,7 @@ export const saveClipEffort = async (
         chunk.map((row) => row.features?.voicedRatio ?? null),
         chunk.map((row) => row.strength),
         chunk.map((row) => row.tag),
+        analyzer,
       ],
     );
   }

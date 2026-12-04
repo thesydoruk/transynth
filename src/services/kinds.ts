@@ -9,7 +9,17 @@
  */
 import { log } from '../logger';
 
-export const SERVICE_KINDS = ['llm', 'embed', 'tts', 'asr', 'separate', 'tools'] as const;
+export const SERVICE_KINDS = [
+  'llm',
+  'embed',
+  'tts',
+  'asr',
+  'separate',
+  'tools',
+  'vc',
+  'voice-design',
+  'voice-fx',
+] as const;
 export type ServiceKind = (typeof SERVICE_KINDS)[number];
 
 const isServiceKind = (value: unknown): value is ServiceKind =>
@@ -23,6 +33,9 @@ export const SERVICE_LABELS: Record<ServiceKind, string> = {
   asr: 'audio-intel',
   separate: 'audio-intel (separation)',
   tools: 'bethesda-tools',
+  vc: 'Voice conversion',
+  'voice-design': 'Voice design',
+  'voice-fx': 'Voice effect',
 };
 
 /** One reachable server of one kind. `managed` rows are written by a controller, not by hand. */

@@ -70,3 +70,19 @@ export const effortZScores = (clip: EffortFeatures, baseline: SpeakerBaseline): 
   f0Median: z(clip.f0MedianSt, baseline.f0MedianSt),
   brightness: z(clip.brightnessDb, baseline.brightnessDb),
 });
+
+/**
+ * How far one clip sits above its speaker's calm median, in the units it was
+ * measured in. A z-score divides by the speaker's spread, so the same climb
+ * reads small for a voice whose calm lines already range from a mutter to a
+ * yell; this does not.
+ */
+export type EffortLift = {
+  f0St: number;
+  brightnessDb: number;
+};
+
+export const effortLift = (clip: EffortFeatures, baseline: SpeakerBaseline): EffortLift => ({
+  f0St: clip.f0MedianSt - baseline.f0MedianSt.median,
+  brightnessDb: clip.brightnessDb - baseline.brightnessDb.median,
+});

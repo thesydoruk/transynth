@@ -1,6 +1,6 @@
 /**
- * The slow half of the vocal effort analysis: decode and measure takes, saving
- * as it goes.
+ * The slow half of the vocal effort analysis: decode takes and have them
+ * measured, saving as it goes.
  *
  * A base game has over a hundred thousand takes and a deploy kills a running
  * job in under a second, so the features are written chunk by chunk: a killed
@@ -9,15 +9,16 @@
  * takes already being decoded finish and are saved.
  */
 import { mapWithConcurrency } from '../utils/concurrency';
+import type { TakeMeasurement } from './measureTakeEffort';
 import type { EffortFeatures } from './vocalEffort';
 
-export type MeasuredTake<T> = { key: string; take: T; features: EffortFeatures | null };
+export type MeasuredTake<T> = { key: string; take: T } & TakeMeasurement;
 
 export type MeasureTakesOptions<T> = {
   /** Takes still to measure, by their stamp key. */
   pending: ReadonlyArray<readonly [string, T]>;
-  /** Null when the take holds too little speech to measure; a throw counts it as failed. */
-  measure: (take: T, index: number) => Promise<EffortFeatures | null>;
+  /** Null features when the take holds too little speech to measure; a throw counts it as failed. */
+  measure: (take: T, index: number) => Promise<TakeMeasurement>;
   /** Persist one chunk; the next chunk starts only after it resolves. */
   save: (chunk: ReadonlyArray<MeasuredTake<T>>) => Promise<void>;
   workers: number;
@@ -30,7 +31,7 @@ export type MeasureTakesOptions<T> = {
 export type MeasureTakesResult = {
   features: Map<string, EffortFeatures | null>;
   measured: number;
-  /** Takes that could not be decoded; they get no row, so the next run tries them again. */
+  /** Takes that could not be decoded or measured; they get no row, so the next run tries them again. */
   failed: number;
   /** True when a stop left takes unhandled. */
   cancelled: boolean;
@@ -54,7 +55,7 @@ export const measureTakesInChunks = async <T>(
       Math.max(1, options.workers),
       async ([key, take], i) => {
         try {
-          done.push({ key, take, features: await measure(take, start + i) });
+          done.push({ key, take, ...(await measure(take, start + i)) });
           measured += 1;
         } catch {
           failed += 1;

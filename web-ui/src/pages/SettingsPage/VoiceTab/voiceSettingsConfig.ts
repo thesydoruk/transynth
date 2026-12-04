@@ -13,6 +13,8 @@ export type GameTtsMatchSettings = {
   matchTiming: boolean;
   effortTags: boolean;
   soundTags: boolean;
+  /** Whose voice the dub speaks in: the original actor's, or the speaker's designed voice. */
+  voiceSource: 'original' | 'designed';
 };
 
 export type GameTtsSettingsMap = Record<string, GameTtsMatchSettings>;
@@ -22,6 +24,7 @@ const GAME_TTS_MATCH_DEFAULTS: GameTtsMatchSettings = {
   matchTiming: true,
   effortTags: false,
   soundTags: false,
+  voiceSource: 'original',
 };
 
 export const gameTtsMatchFor = (
@@ -44,7 +47,7 @@ export const patchGameTtsMap = (
 export const VOICE_REGENERATE_KEEP_CURRENT_ID = 'current';
 
 export const GAME_TTS_MATCH_TOGGLES: Array<{
-  field: keyof GameTtsMatchSettings;
+  field: 'matchTiming' | 'effortTags' | 'soundTags';
   labelKey: string;
   descKey: string;
 }> = [

@@ -5,6 +5,9 @@
  * Missing games fall back to both flags on.
  */
 
+export const VOICE_SOURCES = ['original', 'designed'] as const;
+export type VoiceSource = (typeof VOICE_SOURCES)[number];
+
 export type GameTtsMatchSettings = {
   matchLoudness: boolean;
   matchTiming: boolean;
@@ -20,6 +23,12 @@ export type GameTtsMatchSettings = {
    * unless switched on: the takes of such lines go stale the moment it is turned on.
    */
   soundTags: boolean;
+  /**
+   * Whose voice a take is cloned from: the original actor's take (`original`), or that
+   * take converted into the voice designed for its speaker (`designed`,
+   * `src/voice/designed`). Every take of the game goes stale when this is switched.
+   */
+  voiceSource: VoiceSource;
 };
 
 export type GameTtsSettingsMap = Record<string, GameTtsMatchSettings>;
@@ -29,6 +38,7 @@ export const GAME_TTS_MATCH_DEFAULTS: GameTtsMatchSettings = {
   matchTiming: true,
   effortTags: false,
   soundTags: false,
+  voiceSource: 'original',
 };
 
 const asBoolean = (value: unknown, fallback: boolean): boolean =>
@@ -47,6 +57,7 @@ export const normalizeGameTtsSettings = (value: unknown): GameTtsSettingsMap => 
       matchTiming: asBoolean(row.matchTiming, GAME_TTS_MATCH_DEFAULTS.matchTiming),
       effortTags: asBoolean(row.effortTags, GAME_TTS_MATCH_DEFAULTS.effortTags),
       soundTags: asBoolean(row.soundTags, GAME_TTS_MATCH_DEFAULTS.soundTags),
+      voiceSource: row.voiceSource === 'designed' ? 'designed' : 'original',
     };
   }
   return out;

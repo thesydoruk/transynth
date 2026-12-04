@@ -6,6 +6,7 @@ import type { CommitAdvance } from '../DialogsMode/components/DialogLineRow/Dial
 import type { VoiceLineHandlers } from './components/VoiceLinesView/VoiceLinesView';
 import { VoiceNavigator } from './components/VoiceNavigator';
 import { VoiceLinesView } from './components/VoiceLinesView';
+import { useSpeakerDesignedVoice } from './components/DesignedVoicePanel';
 import { MediaTab, useGameHasMedia, useModHasVideos } from './components/MediaTab';
 import { VoiceTabs, type VoiceTab } from './components/VoiceTabs';
 import {
@@ -105,6 +106,15 @@ export const VoiceMode = ({
 
   const playback = useVoicePlayback(modId);
   const speakerVoice = useSpeakerVoiceGenerate(modId, data.activeKey, srcLang, targetLang);
+  const speakerName = data.activeSpeaker?.displayName ?? '';
+  const designedVoice = useSpeakerDesignedVoice({
+    modId,
+    speakerKey: data.activeKey,
+    speakerName,
+    srcLang,
+    targetLang,
+    playback,
+  });
   const live = useVoiceLiveEvents({ modId, srcLang, targetLang });
   const actions = useVoiceActions({
     modId,
@@ -249,7 +259,7 @@ export const VoiceMode = ({
         />
 
         <VoiceLinesView
-          speakerName={data.activeSpeaker?.displayName ?? ''}
+          speakerName={speakerName}
           dubbed={headerCounts.dubbed}
           total={headerCounts.total}
           orphans={headerCounts.orphans}
@@ -292,6 +302,8 @@ export const VoiceMode = ({
           onVoiceStop={speakerVoice.stop}
           synthesizingLines={live.synthesizingLines}
           flashedLines={live.flashedLines}
+          designedVoice={designedVoice.hasVoice}
+          voicePanel={designedVoice.panel}
         />
 
         <VoiceResynthDialog

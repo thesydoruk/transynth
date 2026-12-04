@@ -122,6 +122,11 @@ export type PrepareVoiceTtsTextResult =
        * effort tag it reaches the TTS server and the version stamp, nothing else.
        */
       taggedText?: string;
+      /**
+       * Whose voice the take is made in when it is not the original actor's
+       * (`designedVoiceStamp`). Part of the version stamp only.
+       */
+      voice?: string;
     };
 
 const normalizeLine = (text: string | null | undefined): string => text?.trim() ?? '';
@@ -348,6 +353,8 @@ export const prepareVoiceTtsText = (input: {
   effortTag?: EffortTag | null;
   /** The game has sound tags switched on (`soundTags.ts`). */
   soundTags?: boolean;
+  /** Stamp of the speaker's designed voice, when the game uses designed voices. */
+  voice?: string | null;
 }): PrepareVoiceTtsTextResult => {
   const markup = input.markup ?? BETHESDA_VOICE_MARKUP;
   const skipReason = detectVoiceTtsSkipReason(
@@ -380,5 +387,6 @@ export const prepareVoiceTtsText = (input: {
     speakerText: speakerText || undefined,
     ...(input.effortTag ? { effortTag: input.effortTag } : {}),
     ...(taggedText ? { taggedText } : {}),
+    ...(input.voice ? { voice: input.voice } : {}),
   };
 };

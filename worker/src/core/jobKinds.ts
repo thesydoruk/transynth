@@ -13,7 +13,7 @@
 import type { ServiceKind } from '../../../src/services/kinds';
 import { JOB_KINDS, type JobKind } from '../types';
 
-export const JOB_QUEUE_IDS = ['cpu', 'llm', 'tts', 'asr', 'separate'] as const;
+export const JOB_QUEUE_IDS = ['cpu', 'llm', 'tts', 'asr', 'separate', 'vc', 'design'] as const;
 export type JobQueueId = (typeof JOB_QUEUE_IDS)[number];
 
 /** BullMQ queue names; the first three predate the resource split and keep their names. */
@@ -23,6 +23,8 @@ export const QUEUE_NAME_BY_ID: Record<JobQueueId, string> = {
   tts: 'transynth-voice',
   asr: 'transynth-asr',
   separate: 'transynth-separate',
+  vc: 'transynth-vc',
+  design: 'transynth-voice-design',
 };
 
 export type JobKindSpec = {
@@ -39,8 +41,14 @@ export const JOB_KIND_SPECS: Record<JobKind, JobKindSpec> = {
   // audio-intel (Disco spoken spans) and bethesda-tools (LIP/xWMA) are per-game extras a
   // voice job may call; they wait on their own health when used, not as declared demand.
   'voice-generate': { queue: 'tts', needs: ['tts'] },
-  // Decodes and measures original takes with ffmpeg; nothing on the GPU hosts.
+  // Decodes original takes with ffmpeg and has voice-fx measure them: CPU work, and
+  // `voice-fx` is an extra it waits for itself (the fleet keeps it up), not demand.
   'voice-effort': { queue: 'cpu', needs: [] },
+  // Designed voices. Each has a queue of its own, so the fleet sees demand for exactly the
+  // service the waiting job calls: neither fits on the card beside Fish Speech, and a
+  // queue shared with `voice-generate` would want both at once and get neither.
+  'voice-convert': { queue: 'vc', needs: ['vc'] },
+  'voice-design': { queue: 'design', needs: ['voice-design'] },
   'tm-apply': { queue: 'cpu', needs: [] },
   'apply-imported': { queue: 'cpu', needs: [] },
   'mod-import': { queue: 'cpu', needs: [] },

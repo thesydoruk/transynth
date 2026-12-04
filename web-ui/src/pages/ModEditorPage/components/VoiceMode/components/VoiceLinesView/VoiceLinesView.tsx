@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useTranslation } from 'react-i18next';
 import type { VoiceEffortChoice, VoiceLinePreview } from '../../../../../../api';
@@ -69,6 +69,10 @@ export interface VoiceLinesViewProps {
   onVoiceStop: () => void;
   synthesizingLines?: ReadonlySet<string>;
   flashedLines?: ReadonlySet<string>;
+  /** The speaker's designed voice, shown under the header; unset for a game without them. */
+  voicePanel?: ReactNode;
+  /** The speaker has a designed voice: each line offers its converted clip. */
+  designedVoice?: boolean;
 }
 
 /** Right column: header filters and the stream of voice lines. */
@@ -109,6 +113,8 @@ export const VoiceLinesView = ({
   onVoiceStop,
   synthesizingLines,
   flashedLines,
+  voicePanel,
+  designedVoice = false,
 }: VoiceLinesViewProps) => {
   const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -154,6 +160,7 @@ export const VoiceLinesView = ({
         onVoiceLowSimilarity={onVoiceLowSimilarity}
         onVoiceStop={onVoiceStop}
       />
+      {voicePanel}
 
       <div ref={scrollRef} className={styles.stream}>
         {isLoadingLines ? (
@@ -188,6 +195,7 @@ export const VoiceLinesView = ({
                       regenerateLine.lineKey === line.lineKey &&
                       regenerateLine.variant === line.variant
                     }
+                    designedVoice={designedVoice}
                     effort={
                       effort && {
                         active: effort.active,

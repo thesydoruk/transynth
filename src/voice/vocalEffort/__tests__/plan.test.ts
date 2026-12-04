@@ -35,6 +35,24 @@ describe('planVocalEffort', () => {
     expect(decisions.get('RaiderMale01/calm-0')?.tag).toBeNull();
   });
 
+  it('hears a yell from a voice whose calm lines already range wide', () => {
+    // Calm lines from a mutter to a raised voice, 14 semitones end to end.
+    const wide = Array.from({ length: 40 }, (_, i) =>
+      clip(`wide-${i}`, {
+        features: { f0MedianSt: 1 + (i % 15), brightnessDb: -7 + (i % 5) * 0.8, voicedRatio: 0.8 },
+      }),
+    );
+    const yell = clip('yell', {
+      features: { f0MedianSt: 19.4, brightnessDb: -3.4, voicedRatio: 0.7 },
+      sourceText: "I'm coming in there, and I'm going to skin every last one of you.",
+    });
+    const decision = planVocalEffort([...wide, yell]).get('yell');
+    // Too weak for `loud` by strength, and no `!` to make it a cued shout.
+    expect(decision?.strength).toBeLessThan(2.5);
+    expect(decision?.tag).toBe('shouting');
+    expect(planVocalEffort([...wide, yell]).get('wide-14')?.tag).toBeNull();
+  });
+
   it('keeps shouted, wordless and combat clips out of the baseline', () => {
     // Half the speaker's clips are shouts filed under calm topics, or noises.
     const loudCrowd = Array.from({ length: 40 }, (_, i) =>
@@ -49,7 +67,8 @@ describe('planVocalEffort', () => {
     const decisions = planVocalEffort([...calmLines(), ...loudCrowd, ...noises, ...barks]);
 
     expect(decisions.get('crowd-0')?.tag).toBe('shouting');
-    expect(decisions.get('bark-0')?.tag).toBe('loud');
+    // No cue, but 17 semitones above the calm lines: a shout all the same.
+    expect(decisions.get('bark-0')?.tag).toBe('shouting');
     // A line with nothing to say is never synthesized, so it gets no decision.
     expect(decisions.has('noise-0')).toBe(false);
   });

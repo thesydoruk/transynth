@@ -7,6 +7,8 @@
  * first job's id as `runId` so it skips the takes that job already handled.
  * A vocal effort analysis (`voice-effort`) is started again as it was: it saves
  * as it goes and measures only takes without a row, so the new job resumes.
+ * So is a conversion into designed voices (`voice-convert`): a clip already
+ * stored is not made again.
  * Other kinds stay failed on stall.
  */
 import type { Job } from 'bullmq';
@@ -19,7 +21,7 @@ import { readJobSnapshot, writeJobSnapshot } from './snapshots';
 const STALL_FAIL = /stalled more than allowable limit/i;
 
 /** Kinds a worker restart or a stall starts again instead of leaving failed. */
-const RESUMED_KINDS: readonly JobKind[] = ['voice-generate', 'voice-effort'];
+const RESUMED_KINDS: readonly JobKind[] = ['voice-generate', 'voice-effort', 'voice-convert'];
 
 export type RecoverVoiceJobsDeps = {
   getActiveJobs?: () => Promise<Array<Job<JobData> | undefined | null>>;

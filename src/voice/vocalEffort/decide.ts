@@ -1,5 +1,5 @@
 import { deliveryMarkerOf, type DeliveryMarker } from '../deliveryMarker';
-import type { EffortZScores } from './baseline';
+import type { EffortLift, EffortZScores } from './baseline';
 
 /**
  * Decide whether a line was shouted in the original, and which Fish Speech S2
@@ -28,6 +28,39 @@ import type { EffortZScores } from './baseline';
  * without `!` were as often calm as shouted, and angry or frightened faces
  * mostly spoke in a raised voice.
  *
+ * A third gate needs neither a cue nor a z-score: a clip whose pitch sits 10
+ * semitones or more above the speaker's calm median, and whose brightness is
+ * at least 1 dB above, is `shouting`. Strength divides by the speaker's own
+ * spread, and a voice whose calm lines range from a mutter to a yell (the
+ * raiders: 5.3 to 5.7 semitones, against a median of 2.7 over 223 voices)
+ * never scores high. RaiderMale02's "I'm coming in there, and I'm going to
+ * skin every last one of you." is an even yell at 306 Hz, 10.9 semitones above
+ * his calm median, with no `!` — strength 1.35. Of 55 uncued lines labelled by
+ * ear this gate took all 5 shouts, 11 raised voices of 37 and none of the 13
+ * calm lines; from 8 semitones it took a calm one, and a strength of 1.5
+ * instead took 6. It cannot tell a shout from a raised voice — both reach 17
+ * semitones — and as above the raised voice tagged `shouting` is the mistake
+ * to prefer. On the cued lines it adds what the first gate loses to a wide
+ * baseline: RaiderMale02's `shouting` lines go from 34 to 111 of 302.
+ *
+ * A voice that is bright already cannot get much brighter, and the first gate
+ * asks it to. A super mutant's ordinary lines are as bright as a human shout
+ * (calm median −5.4 dB for Strong, −5.5 for CrSuperMutant; the 22 lines
+ * labelled a shout by ear sit at −4.9 to −2.6 dB, calm ones at a median of
+ * −7.3), so his `!` lines climb in pitch like anyone's — a median of +8.8
+ * semitones for Strong — and gain half a decibel: 3 % of them passed the
+ * brightness z-score, against 89 to 92 % of a raider's. So a cued line whose
+ * pitch passes may meet the brightness gate in absolute terms instead: at
+ * least −5.5 dB, and no duller than the speaker's calm median. Cued lines
+ * tagged `shouting`, on 3,087 fetched takes of fourteen voices: Strong 17 →
+ * 49 %, CrSuperMutant 14 → 42 %, CrSuperMutant03 76 → 83 %, RaiderMale02 26 →
+ * 33 %, RaiderFemale01 77 → 87 %, the other human voices within a line. Over
+ * the game it adds about 400 lines to 6,086, in 43 voices (counted on the
+ * features stored before the pitch change). Of the 49 ear-labelled cued lines
+ * it adds two raised voices and none of the six calm ones. The same allowance
+ * on the third gate (no cue) had no labelled line to stand on, and what it
+ * added for Strong were ordinary lines ("Strong like."), so it is not made.
+ *
  * Without a clip there is no tag: the text alone marked 17 shouts, 26 raised
  * voices and 4 calm lines.
  *
@@ -54,6 +87,10 @@ export type EffortTag = 'loud' | 'shouting' | 'whisper';
 export type EffortSignals = {
   /** Clip against its speaker's calm baseline; omit when the clip could not be analyzed. */
   acoustic?: EffortZScores | null;
+  /** The same clip's plain distance above the calm median; comes with `acoustic`. */
+  lift?: EffortLift | null;
+  /** The clip's own brightness (`EffortFeatures.brightnessDb`); comes with `acoustic`. */
+  brightnessDb?: number | null;
   /** Source-language line, stage directions already stripped. */
   sourceText?: string | null;
   /** Voice-actor direction from the dialogue record (Bethesda `NAM2`), if any. */
@@ -72,6 +109,22 @@ export type EffortDecision = {
 const SHOUT_STRENGTH = 1.5;
 /** Strength an uncued line needs to be tagged `loud`. */
 const LOUD_STRENGTH = 2.5;
+/** Pitch and brightness above the calm median from which a line is `shouting` whatever its text. */
+const FAR_F0_ST = 10;
+const FAR_BRIGHTNESS_DB = 1;
+
+/** Brightness from which a voice is as bright as a shout, whoever speaks. */
+const SHOUT_BRIGHTNESS_DB = -5.5;
+
+/** As bright as a shout and no duller than the speaker's own calm lines. */
+const isBrightAsShout = (signals: EffortSignals): boolean =>
+  signals.brightnessDb != null &&
+  signals.brightnessDb >= SHOUT_BRIGHTNESS_DB &&
+  signals.lift != null &&
+  signals.lift.brightnessDb >= 0;
+
+const isFarAboveCalm = (lift: EffortLift | null | undefined): boolean =>
+  lift != null && lift.f0St >= FAR_F0_ST && lift.brightnessDb >= FAR_BRIGHTNESS_DB;
 
 const NOTE_SHOUT_RE = /\b(shout\w*|yell\w*|scream\w*|holler\w*|bellow\w*|roar\w*)\b/i;
 
@@ -103,6 +156,12 @@ export const markedEffortTag = (sourceText: string | null | undefined): EffortTa
  * @example
  * decideVocalEffort({ acoustic: { f0Median: 3, brightness: 2.4 }, sourceText: 'Get down!' }).tag;
  * // 'shouting'
+ * decideVocalEffort({ acoustic: { f0Median: 2.1, brightness: 1.3 },
+ *   lift: { f0St: 10.9, brightnessDb: 2.2 }, sourceText: 'I am coming in there.' }).tag;
+ * // 'shouting' — that far above the calm voice needs no `!`
+ * decideVocalEffort({ acoustic: { f0Median: 3.6, brightness: 0.3 }, brightnessDb: -4.9,
+ *   lift: { f0St: 8.8, brightnessDb: 0.5 }, sourceText: 'Strong smash!' }).tag;
+ * // 'shouting' — a voice that bright has no room to get brighter
  * decideVocalEffort({ sourceText: 'Get down!' }).tag; // null — no clip to hear
  * decideVocalEffort({ sourceText: 'Fetch! (whispered)' }).tag; // 'whisper' — the text says so
  */
@@ -116,8 +175,13 @@ export const decideVocalEffort = (signals: EffortSignals): EffortDecision => {
   if (marked) return { strength, cued, tag: marked };
   if (strength == null) return { strength, cued, tag: null };
 
+  const cuedShout =
+    cued &&
+    (strength >= SHOUT_STRENGTH ||
+      (acoustic != null && acoustic.f0Median >= SHOUT_STRENGTH && isBrightAsShout(signals)));
+
   let tag: EffortTag | null = null;
-  if (cued && strength >= SHOUT_STRENGTH) tag = 'shouting';
+  if (cuedShout || isFarAboveCalm(signals.lift)) tag = 'shouting';
   else if (strength >= LOUD_STRENGTH) tag = 'loud';
 
   return { strength, cued, tag };

@@ -65,4 +65,6 @@ export type GameInfo = {
   vocalEffort?: boolean;
   /** True when the game's dub can carry S2 sound tags for the sounds a line's text marks. */
   soundTags?: boolean;
+  /** True when the game's dub can use designed voices in place of the original actors'. */
+  designedVoices?: boolean;
 };

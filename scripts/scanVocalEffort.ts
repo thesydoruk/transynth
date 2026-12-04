@@ -2,8 +2,9 @@
 /**
  * Rank original voice clips by vocal effort, to calibrate shout tagging by ear.
  *
- * Reads a folder of 16-bit WAV clips laid out as `<speaker>/<clip>.wav` (the
- * Bethesda voice-type layout, decoded), builds a baseline per speaker and
+ * Reads a folder of WAV clips laid out as `<speaker>/<clip>.wav` (the Bethesda
+ * voice-type layout, decoded), has a voice-fx service measure each
+ * (`--service=URL`, see github.com/thesydoruk/voice-fx), builds a baseline per speaker and
  * prints one TSV row per clip, most strained first. Listen to the top, the
  * bottom and the rows around the thresholds in `vocalEffort/decide.ts`.
  *
@@ -16,18 +17,20 @@
  * tag column shows `loud` at most. Nothing is written anywhere.
  *
  * Usage:
- *   npm run voice:scan-effort -- <dir>
- *   npm run voice:scan-effort -- <dir> --calm=calm.txt --speaker=NPCFPiper --limit=200
+ *   npm run voice:scan-effort -- <dir> --service=http://127.0.0.1:8098
+ *   npm run voice:scan-effort -- <dir> --service=URL --calm=calm.txt --speaker=NPCFPiper --limit=200
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { readPcmFromWav } from '../src/voice/speakerReference/pcm';
+import { mapWithConcurrency } from '../src/utils/concurrency';
+import { requestTakeAnalysis } from '../src/voice/designed/serviceClients';
 import {
   MIN_BASELINE_CLIPS,
   buildSpeakerBaseline,
   decideVocalEffort,
+  effortFeaturesOf,
+  effortLift,
   effortZScores,
-  extractEffortFeatures,
   type EffortFeatures,
 } from '../src/voice/vocalEffort';
 
@@ -37,9 +40,10 @@ const arg = (name: string): string | undefined => {
 };
 
 const root = process.argv.slice(2).find((value) => !value.startsWith('--'));
-if (!root || !fs.statSync(root, { throwIfNoEntry: false })?.isDirectory()) {
+const service = arg('service')?.replace(/\/+$/, '');
+if (!root || !service || !fs.statSync(root, { throwIfNoEntry: false })?.isDirectory()) {
   console.error(
-    'Usage: npm run voice:scan-effort -- <dir> [--calm=FILE] [--speaker=NAME] [--limit=N]',
+    'Usage: npm run voice:scan-effort -- <dir> --service=URL [--calm=FILE] [--speaker=NAME] [--limit=N]',
   );
   process.exit(1);
 }
@@ -58,24 +62,30 @@ const calmKeys = calmFile
 
 type Clip = { speaker: string; file: string; features: EffortFeatures; calm: boolean };
 
+const files = fs
+  .readdirSync(root, { recursive: true, withFileTypes: true })
+  .filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith('.wav'))
+  .map((entry) => ({
+    file: path.join(entry.parentPath, entry.name),
+    speaker: path.basename(entry.parentPath),
+  }))
+  .filter(({ speaker }) => !onlySpeaker || speaker === onlySpeaker);
+
 const clips: Clip[] = [];
 let unreadable = 0;
-for (const entry of fs.readdirSync(root, { recursive: true, withFileTypes: true })) {
-  if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.wav')) continue;
-  const file = path.join(entry.parentPath, entry.name);
-  const speaker = path.basename(entry.parentPath);
-  if (onlySpeaker && speaker !== onlySpeaker) continue;
+await mapWithConcurrency(files, 8, async ({ file, speaker }) => {
   try {
-    const { samples, sampleRate } = readPcmFromWav(file);
-    const features = extractEffortFeatures(samples, sampleRate);
-    const key = `${speaker}/${path.basename(entry.name, path.extname(entry.name))}`.toLowerCase();
+    const { measures } = await requestTakeAnalysis(service, fs.readFileSync(file));
+    const features = effortFeaturesOf(measures);
+    const key = `${speaker}/${path.basename(file, path.extname(file))}`.toLowerCase();
     const calm = calmKeys ? calmKeys.has(key) : true;
     if (features) clips.push({ speaker, file: path.relative(root, file), features, calm });
     else unreadable += 1;
-  } catch {
+  } catch (err) {
     unreadable += 1;
+    if (unreadable === 1) console.error(`${file}: ${err instanceof Error ? err.message : err}`);
   }
-}
+});
 
 const speakers = new Set(clips.map((clip) => clip.speaker));
 const calmBySpeaker = new Map<string, EffortFeatures[]>();
@@ -98,7 +108,12 @@ const rows = clips.flatMap((clip) => {
   const baseline = own ?? pooled;
   if (!baseline) return [];
   const acoustic = effortZScores(clip.features, baseline);
-  const { strength, tag } = decideVocalEffort({ acoustic });
+  const lift = effortLift(clip.features, baseline);
+  const { strength, tag } = decideVocalEffort({
+    acoustic,
+    lift,
+    brightnessDb: clip.features.brightnessDb,
+  });
   return [{ clip, acoustic, strength: strength ?? 0, tag, pooled: !own }];
 });
 rows.sort((a, b) => b.strength - a.strength);
@@ -122,5 +137,5 @@ for (const row of rows.slice(0, limit)) {
   );
 }
 console.error(
-  `${rows.length} clips from ${speakers.size} speakers; ${unreadable} skipped (no speech or not 16-bit WAV)`,
+  `${rows.length} clips from ${speakers.size} speakers; ${unreadable} skipped (no speech, or not measured)`,
 );

@@ -22,6 +22,8 @@ export interface VoiceLineRowProps {
   synthesizing?: boolean;
   flashed?: boolean;
   regenerateOpen: boolean;
+  /** The speaker has a designed voice, so the line may have a clip in it. */
+  designedVoice?: boolean;
   /** Vocal-effort tagging: unset for a game that never tags lines. */
   effort?: {
     active: boolean;
@@ -53,6 +55,7 @@ export const VoiceLineRow = ({
   synthesizing = false,
   flashed = false,
   regenerateOpen,
+  designedVoice = false,
   effort,
   onFocus,
   onEdit,
@@ -73,8 +76,6 @@ export const VoiceLineRow = ({
   const editable = line.stringId != null && !line.isOrphanAudio;
   // Orphan audio has no transcript to condition TTS on; keep the button only to unset a stale pick.
   const canBeReference = !line.isOrphanAudio || line.isReference;
-  const sourceTrack = playTrackKey('source', line);
-  const translationTrack = playTrackKey('translation', line);
   const skipReason = line.ttsSkipReason;
   const canGenerate = !skipReason && (line.canGenerateVoice ?? Boolean(line.translation?.trim()));
   const hasTranslationAudio = !skipReason && Boolean(line.hasTranslationAudio);
@@ -120,7 +121,7 @@ export const VoiceLineRow = ({
 
   const voiceButton = (kind: PlayKind, label: string, title: string, visible: boolean) => {
     if (!visible) return null;
-    const track = kind === 'source' ? sourceTrack : translationTrack;
+    const track = playTrackKey(kind, line);
     const playing = playingTrack === track;
     const loading = loadingTrack === track;
 
@@ -167,6 +168,12 @@ export const VoiceLineRow = ({
         )}
         <div className={styles.voice}>
           {voiceButton('source', t('dialogs.playSource'), t('modEditor.voicePlayTitle'), true)}
+          {voiceButton(
+            'designed',
+            t('voice.designed.playClip'),
+            t('voice.designed.playClipTitle'),
+            designedVoice && !line.isOrphanAudio,
+          )}
           {skipReason ? (
             <span className={styles.skipReason} title={t(`dialogs.ttsSkipReason.${skipReason}`)}>
               {t(`dialogs.ttsSkipReason.${skipReason}`)}

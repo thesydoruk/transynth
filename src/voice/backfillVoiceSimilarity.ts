@@ -23,6 +23,7 @@ import { servicePool } from '../services/pools';
 import { scoreVoiceSimilarity } from '../tts/ttsSimilarity';
 import { runPoolOverAsyncIterable } from '../utils/concurrency';
 import { ensureDir } from '../utils/file';
+import { loadActiveDesignedVoices } from './designed/activeDesignedVoices';
 import type { VoiceFileEntry } from './discoverVoiceFiles';
 import { decodeAudioToReferenceWav, REFERENCE_WAV_SAMPLE_RATE } from './ffmpegAudio';
 import { decodeWemTakeToWav } from './wemTakeAudio';
@@ -140,6 +141,8 @@ export const backfillVoiceSimilarity = async (
   }
 
   const { referenceMode } = await loadVoiceProjectSettings(db, mod.game);
+  // A take is scored against what it was cloned from: the designed voice, where the game uses them.
+  const designedVoices = await loadActiveDesignedVoices(db, mod.game);
   const speakerRefCache = new Map<string, SpeakerRefCacheEntry>();
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-similarity-'));
   const tts = servicePool('tts');
@@ -180,6 +183,7 @@ export const backfillVoiceSimilarity = async (
           ),
         speakerRefCache,
         markup: catalog.markupStyle,
+        designedVoices,
       });
       const takeWav = await decodeTakeToWav(takePath, workDir);
       const references = picked.clips.map((clip) => ({ wav: fs.readFileSync(clip.wavPath) }));

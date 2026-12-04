@@ -9,6 +9,12 @@ import { ttsPipelineConcurrency } from '../../../tts/ttsRequestPool';
 import { runPoolOverAsyncIterable } from '../../../utils/concurrency';
 import type { TtsReferenceMode } from '../../../voice/voiceToolPaths';
 import { resolveVoiceRootRel } from '../../../voice/discoverVoiceFiles';
+import {
+  designedVoiceStamp,
+  lacksDesignedVoice,
+  loadActiveDesignedVoices,
+  NO_DESIGNED_VOICE_MESSAGE,
+} from '../../../voice/designed/activeDesignedVoices';
 import { voiceTranslationMapKey } from '../../../voice/loadVoiceTranslations';
 import { migrateVoiceSpeakerRefsFromJsonIfNeeded } from '../../../voice/voiceSpeakerRefs';
 import { voiceSpeakerKey } from '../../../voice/speakerReference';
@@ -101,6 +107,8 @@ export const localizeVoicePackage = async (
     : undefined;
   const effortTags = await loadActiveVoiceEffortTags(db, modId, options.game);
   const soundTags = await soundTagsSwitchedOn(db, options.game);
+  const designedVoices = await loadActiveDesignedVoices(db, options.game);
+  const speakersWithoutVoice = new Set<string>();
 
   if (work.items.length === 0) {
     log.info(`No voice lines to synthesize under ${prefix}${resolveVoiceRootRel(pluginRel)}`);
@@ -134,6 +142,14 @@ export const localizeVoicePackage = async (
     const takeRel = takes.localizedRelPath(entry);
     const takeDest = toDiskPath(pkg.localizeDir, takeRel);
     const speakerKey = voiceSpeakerKey(entry, voiceRootRel);
+    // Nothing to clone from: said once per speaker, not once per line.
+    if (lacksDesignedVoice(designedVoices, speakerKey)) {
+      if (!speakersWithoutVoice.has(speakerKey)) {
+        speakersWithoutVoice.add(speakerKey);
+        warnings.push(`${prefix}${speakerKey}: ${NO_DESIGNED_VOICE_MESSAGE}, its lines are left`);
+      }
+      return null;
+    }
     const prepared = prepareVoiceTtsText({
       lineSource: row.source,
       translation: row.translation,
@@ -147,6 +163,7 @@ export const localizeVoicePackage = async (
         entry.originPlugin,
       ),
       soundTags,
+      voice: designedVoiceStamp(designedVoices, speakerKey),
     });
     if (prepared.action === 'skip') {
       skipped.push(`${prefix}${entry.relPath} (${voiceTtsSkipMessage(prepared.reason)})`);
@@ -217,6 +234,7 @@ export const localizeVoicePackage = async (
       getSiblingEntries: work.siblingsOf,
       storedVersions,
       signal: options.signal,
+      designedVoices,
     };
 
     await runPoolOverAsyncIterable(

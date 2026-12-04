@@ -7,7 +7,7 @@
  * tag" until the analysis plans the whole mod at its end.
  */
 import type { Tx } from '../db';
-import type { EffortFeatures } from './vocalEffort';
+import type { EffortFeatures, TakeMeasures } from './vocalEffort';
 import { normalizeVoiceOrigin } from './voiceOrigin';
 import { normalizeVoiceSpeakerKey } from './voiceSynthesisState';
 
@@ -18,6 +18,10 @@ export type ClipEffortFeaturesRow = {
   originPlugin?: string | null;
   /** Null when the take held too little speech to measure. */
   features: EffortFeatures | null;
+  /** The analyzer that measured the take; a take measured by another one is measured again. */
+  analyzer: string;
+  /** Everything the analyzer reported, by its own names. */
+  measures: TakeMeasures | null;
 };
 
 export const saveClipEffortFeatures = async (
@@ -29,20 +33,22 @@ export const saveClipEffortFeatures = async (
   await db.query(
     `INSERT INTO voice_clip_effort (
        mod_id, origin_plugin, speaker_key, line_key, variant,
-       f0_median_st, brightness_db, voiced_ratio, analyzed_at
+       f0_median_st, brightness_db, voiced_ratio, analyzer, measures, analyzed_at
      )
      SELECT $1, t.origin_plugin, t.speaker_key, t.line_key, t.variant,
-            t.f0_median_st, t.brightness_db, t.voiced_ratio, NOW()
+            t.f0_median_st, t.brightness_db, t.voiced_ratio, t.analyzer, t.measures::jsonb, NOW()
        FROM UNNEST(
          $2::text[], $3::text[], $4::text[], $5::int[],
-         $6::float8[], $7::float8[], $8::float8[]
+         $6::float8[], $7::float8[], $8::float8[], $9::text[], $10::text[]
        ) AS t(origin_plugin, speaker_key, line_key, variant,
-              f0_median_st, brightness_db, voiced_ratio)
+              f0_median_st, brightness_db, voiced_ratio, analyzer, measures)
      ON CONFLICT (mod_id, origin_plugin, speaker_key, line_key, variant)
      DO UPDATE SET
        f0_median_st = EXCLUDED.f0_median_st,
        brightness_db = EXCLUDED.brightness_db,
        voiced_ratio = EXCLUDED.voiced_ratio,
+       analyzer = EXCLUDED.analyzer,
+       measures = EXCLUDED.measures,
        analyzed_at = NOW()`,
     [
       modId,
@@ -53,6 +59,8 @@ export const saveClipEffortFeatures = async (
       rows.map((row) => row.features?.f0MedianSt ?? null),
       rows.map((row) => row.features?.brightnessDb ?? null),
       rows.map((row) => row.features?.voicedRatio ?? null),
+      rows.map((row) => row.analyzer),
+      rows.map((row) => (row.measures ? JSON.stringify(row.measures) : null)),
     ],
   );
 };

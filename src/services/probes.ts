@@ -9,6 +9,9 @@
  * - `separate`: the same `GET /health`, but the instance must run a batch lane
  *   (audio-intel ≥ 2.2 reports it as `batch`).
  * - `tools`: bethesda-tools `GET /health`.
+ * - `vc`: seed-vc `GET /health`, 503 while the models load.
+ * - `voice-design`: the voice-design service, the same `GET /health`.
+ * - `voice-fx`: the voice effect service (CPU), the same `GET /health`.
  */
 import { probeAudioIntelHealth, type AudioIntelHealthBody } from '../audioIntel/health';
 import { probeVllmServerHealth } from '../llm/vllmServerHealth';
@@ -29,15 +32,19 @@ const withTimeout = async <T>(
   }
 };
 
-const probeToolsHealth = async (host: string, timeoutMs: number): Promise<HealthProbeResult> => {
+const probeRootHealth = async (
+  name: string,
+  host: string,
+  timeoutMs: number,
+): Promise<HealthProbeResult> => {
   try {
     const ok = await withTimeout(timeoutMs, async (signal) => {
       const response = await fetch(`${host}/health`, { method: 'GET', signal });
       return response.ok;
     });
-    return ok ? { ok: true } : { ok: false, error: `bethesda-tools health check failed (${host})` };
+    return ok ? { ok: true } : { ok: false, error: `${name} health check failed (${host})` };
   } catch {
-    return { ok: false, error: `bethesda-tools unreachable (${host})` };
+    return { ok: false, error: `${name} unreachable (${host})` };
   }
 };
 
@@ -101,6 +108,12 @@ export const probeServiceEndpoint = async (
       return { ok: true };
     }
     case 'tools':
-      return probeToolsHealth(endpoint.host, timeoutMs);
+      return probeRootHealth('bethesda-tools', endpoint.host, timeoutMs);
+    case 'vc':
+      return probeRootHealth('seed-vc', endpoint.host, timeoutMs);
+    case 'voice-design':
+      return probeRootHealth('voice-design', endpoint.host, timeoutMs);
+    case 'voice-fx':
+      return probeRootHealth('voice-fx', endpoint.host, timeoutMs);
   }
 };

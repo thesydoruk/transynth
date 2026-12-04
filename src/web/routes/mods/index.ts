@@ -9,6 +9,7 @@ import { registerModVideoPreviewRoutes } from './videoPreview';
 import { registerVoiceRoutes } from './voice';
 import { registerVoiceRegenerateRoutes } from './voiceRegenerate';
 import { registerVoiceEffortRoutes } from './voiceEffort';
+import { registerDesignedVoiceRoutes } from './designedVoices';
 import { registerExportRoutes } from './export';
 import { registerApplyImportedRoutes } from './applyImported';
 import { registerDiffCarryOverRoutes } from './diffCarryOver';
@@ -23,6 +24,7 @@ export const modsRoutes = async (app: FastifyInstance, db: Tx) => {
   await registerModVideoPreviewRoutes(app, db);
   await registerVoiceRegenerateRoutes(app, db);
   await registerVoiceEffortRoutes(app, db);
+  await registerDesignedVoiceRoutes(app, db);
   await registerExportRoutes(app, db);
   await registerApplyImportedRoutes(app, db);
   await registerDiffCarryOverRoutes(app, db);

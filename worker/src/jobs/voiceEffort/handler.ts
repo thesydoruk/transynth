@@ -1,8 +1,8 @@
 /**
  * Measure the vocal effort of a mod's original takes (`voice-effort`).
  *
- * CPU work (ffmpeg decodes and the measuring threads), so it runs on the `cpu` queue and does not hold
- * the TTS queue while a base game's hundred thousand takes are measured.
+ * CPU work (ffmpeg decodes here, Praat in the voice-fx service), so it runs on the `cpu`
+ * queue and does not hold the TTS queue while a base game's hundred thousand takes are measured.
  */
 import { runTrackedJob } from '../../runTrackedJob';
 import type { JobHandler } from '../../types';
@@ -11,7 +11,7 @@ import { runVoiceEffortJob } from './runJob';
 export type VoiceEffortJobParams = {
   game: string;
   modName?: string | null;
-  /** Threads measuring takes; `VOICE_EFFORT_WORKERS` when left out. */
+  /** Takes decoded and measured at once; `VOICE_EFFORT_WORKERS` when left out. */
   workers?: number;
 };
 

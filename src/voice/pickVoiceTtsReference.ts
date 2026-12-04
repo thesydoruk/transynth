@@ -3,6 +3,8 @@ import type { Tx } from '../db';
 import { getJobRuntime } from '../pipeline/jobRuntime';
 import { writeSystemLog } from '../web/services/systemLog';
 import type { VoiceFileEntry } from './discoverVoiceFiles';
+import type { ActiveDesignedVoices } from './designed/activeDesignedVoices';
+import { pickDesignedVoiceTtsReference } from './designed/designedReference';
 import {
   decideVoiceReferenceSource,
   isLineReferenceSuitable,
@@ -171,6 +173,12 @@ type PickInput = {
   speakerRefCache?: Map<string, SpeakerRefCacheEntry>;
   markup?: VoiceTtsMarkupStyle;
   signal?: AbortSignal;
+  /**
+   * Set for a game on designed voices: the clips are then the line converted into
+   * its speaker's voice and that voice's sample, never the actor's audio. A line
+   * that cannot be served that way throws `DesignedVoiceUnavailableError`.
+   */
+  designedVoices?: ActiveDesignedVoices | null;
 };
 
 /**
@@ -280,6 +288,17 @@ const pickWithinLimits = async (input: PickInput): Promise<PickedVoiceTtsReferen
 
 /** Line clip first; extra speaker clips only when the original take is short. */
 export const pickVoiceTtsReference = async (input: PickInput): Promise<PickedVoiceTtsReference> => {
+  if (input.designedVoices) {
+    return pickDesignedVoiceTtsReference({
+      db: input.db,
+      voices: input.designedVoices,
+      speakerKey: input.speakerKey,
+      entry: input.entry,
+      workDir: path.dirname(input.lineEnglishWav),
+      lineSource: input.lineSource,
+      referenceMode: input.referenceMode,
+    });
+  }
   if (wavDurationSec(input.lineEnglishWav) > TTS_REFERENCE_MAX_SEC)
     return pickForOverlongLine(input);
   const picked = await pickWithinLimits(input);

@@ -6,6 +6,10 @@ import { toDiskPath } from '../modImport';
 import { isDependencyUnavailableError } from '../pipeline/errors';
 import { synthesizeWav, type TtsSynthesisParams } from '../tts/ttsClient';
 import { ensureDir } from '../utils/file';
+import {
+  applyDesignedVoiceEffect,
+  type ActiveDesignedVoices,
+} from './designed/activeDesignedVoices';
 import type { VoiceFileEntry } from './discoverVoiceFiles';
 import type { VoiceSourceRow, VoiceTranslationRow } from './loadVoiceTranslations';
 import { voiceSpeakerKey } from './speakerReference';
@@ -65,6 +69,8 @@ export type ProcessVoiceLocalizeEntryOptions = {
    * own source — a patch dubbing a master's line against the master's take.
    */
   referenceSource?: string | null;
+  /** The game's designed voices, when it clones from them (`loadActiveDesignedVoices`). */
+  designedVoices?: ActiveDesignedVoices | null;
 };
 
 export type ProcessVoiceLocalizeEntryResult =
@@ -159,6 +165,7 @@ export const processVoiceLocalizeEntry = async (
       getSiblingEntries: (key) => getSiblingEntries(key, entry),
       speakerRefCache,
       signal,
+      designedVoices: options.designedVoices,
     });
 
     // TTS may use a different reference transcript than the line source; version
@@ -183,7 +190,7 @@ export const processVoiceLocalizeEntry = async (
 
     const built = await takes.build({
       game,
-      ttsWav: tts.wav,
+      ttsWav: await applyDesignedVoiceEffect(tts.wav, options.designedVoices, speakerKey, signal),
       workDir,
       fileName: entry.fileName,
       text: prepared.text,

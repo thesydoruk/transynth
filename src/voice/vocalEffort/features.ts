@@ -11,25 +11,31 @@
  * Both are only meaningful against the same speaker's ordinary speech, so the
  * numbers here are raw; `baseline.ts` turns them into z-scores per speaker.
  *
- * Measured on 8,030 original Fallout 4 clips (five voice types): the upper
- * pitch tail (p90) separates shouts worse than the median — it is where the
- * octave errors land — and brightness over every active frame scores hissed
- * lines ("Shh!", "Chicken shit.") as shouts, so it is taken over voiced frames.
+ * The clip is measured by the voice-fx service (`POST /v1/analyze`, see
+ * github.com/thesydoruk/voice-fx): Praat's pitch tracker and the brightness of the voiced
+ * frames, with more spectral measures beside them that no rule reads yet.
+ * Nothing is measured in this process. The trackers written here before read a
+ * low rough voice wrong: the first autocorrelation peak put Strong's calm lines
+ * at 187 Hz with a spread of 8.7 semitones, where he speaks at about 83 Hz; a
+ * YIN got 82 % of takes within a semitone of the pitch two other Praat trackers
+ * agree on (982 takes of fourteen Fallout 4 voices), Praat's own 88 %.
+ *
+ * On the 160 lines labelled by ear the rules of `decide.ts` tag, from these
+ * measures, 21 of 22 shouts, 27 of 69 raised voices and 1 of 69 calm lines
+ * ("Hey, look at that.", `loud`); from the YIN's 20, 29 and none. Cued lines
+ * tagged `shouting`: Strong 52 %, CrSuperMutant 49 %, CrSuperMutant02 35 %,
+ * CrSuperMutant03 83 %, the raiders 84 and 87 %.
  */
 
-/** Rate the signal is decimated to before analysis; pitch needs no more. */
-const ANALYSIS_RATE_HZ = 11_025;
-const FRAME_SEC = 0.04;
-const HOP_SEC = 0.02;
-/** Shouted female lines pass 500 Hz; screams go higher still. */
-const F0_MIN_HZ = 70;
-const F0_MAX_HZ = 800;
-/** Frame RMS (int16 scale) below this is treated as silence. */
-const SILENCE_RMS = 500;
-/** Normalized autocorrelation a frame needs at its pitch lag to count as voiced. */
-const VOICED_CORRELATION = 0.5;
-/** Take the first peak this close to the best one — the usual octave-error guard. */
-const FIRST_PEAK_RATIO = 0.9;
+/**
+ * The set of measures the rules of `decide.ts` were checked against. A take
+ * measured by another analyzer is measured again, and an analysis refuses to
+ * start against a service that answers with a different one.
+ */
+export const EFFORT_ANALYZER = 'praat-ac-1';
+
+/** Everything the service reported for a take, by its own names (`f0_median_hz`, …). */
+export type TakeMeasures = Record<string, number | null>;
 
 export type EffortFeatures = {
   /** Median pitch of the voiced frames, in semitones above 100 Hz. */
@@ -46,108 +52,23 @@ export type EffortFeatures = {
 
 const hzToSemitones = (hz: number): number => 12 * Math.log2(hz / 100);
 
-/** Box-filter decimation to roughly {@link ANALYSIS_RATE_HZ}. */
-const decimate = (samples: Int16Array, sampleRate: number): { x: Float32Array; rate: number } => {
-  const factor = Math.max(1, Math.floor(sampleRate / ANALYSIS_RATE_HZ));
-  const length = Math.floor(samples.length / factor);
-  const x = new Float32Array(length);
-  for (let i = 0; i < length; i++) {
-    let sum = 0;
-    for (let j = 0; j < factor; j++) sum += samples[i * factor + j]!;
-    x[i] = sum / factor;
-  }
-  return { x, rate: sampleRate / factor };
-};
-
-const medianOfSorted = (sorted: number[]): number =>
-  sorted.length === 0 ? Number.NaN : sorted[Math.round((sorted.length - 1) / 2)]!;
-
-/** Pitch of one frame in Hz, or null when the frame is unvoiced. */
-const framePitchHz = (
-  x: Float32Array,
-  start: number,
-  size: number,
-  rate: number,
-): number | null => {
-  const minLag = Math.max(2, Math.floor(rate / F0_MAX_HZ));
-  const maxLag = Math.min(size - 1, Math.ceil(rate / F0_MIN_HZ));
-  if (maxLag <= minLag) return null;
-
-  let energy = 0;
-  for (let i = 0; i < size; i++) energy += x[start + i]! * x[start + i]!;
-  if (energy <= 0) return null;
-
-  const corr = new Float32Array(maxLag + 1);
-  let best = 0;
-  for (let lag = minLag; lag <= maxLag; lag++) {
-    let sum = 0;
-    let lagEnergy = 0;
-    for (let i = 0; i + lag < size; i++) {
-      sum += x[start + i]! * x[start + i + lag]!;
-      lagEnergy += x[start + i + lag]! * x[start + i + lag]!;
-    }
-    const value = lagEnergy > 0 ? sum / Math.sqrt(energy * lagEnergy) : 0;
-    corr[lag] = value;
-    if (value > best) best = value;
-  }
-  if (best < VOICED_CORRELATION) return null;
-
-  for (let lag = minLag + 1; lag < maxLag; lag++) {
-    const value = corr[lag]!;
-    if (value >= best * FIRST_PEAK_RATIO && value >= corr[lag - 1]! && value >= corr[lag + 1]!) {
-      return rate / lag;
-    }
-  }
-  return null;
-};
-
 /**
- * Vocal-effort cues for a clip, or null when it holds too little speech to say.
+ * The three numbers the rules read, out of a take's measures; null when the
+ * take held too little speech to measure.
  *
  * @example
- * const { samples, sampleRate } = readPcmFromWav(wavPath);
- * extractEffortFeatures(samples, sampleRate)?.f0MedianSt;
+ * effortFeaturesOf({ f0_median_hz: 200, brightness_db: -6.1, voiced_ratio: 0.7 });
+ * // { f0MedianSt: 12, brightnessDb: -6.1, voicedRatio: 0.7 }
  */
-export const extractEffortFeatures = (
-  samples: Int16Array,
-  sampleRate: number,
-): EffortFeatures | null => {
-  if (sampleRate <= 0 || samples.length === 0) return null;
-  const { x, rate } = decimate(samples, sampleRate);
-  const size = Math.floor(rate * FRAME_SEC);
-  const hop = Math.max(1, Math.floor(rate * HOP_SEC));
-  if (x.length < size) return null;
-
-  const pitches: number[] = [];
-  let activeFrames = 0;
-  let energy = 0;
-  let diffEnergy = 0;
-
-  for (let start = 0; start + size <= x.length; start += hop) {
-    let frameEnergy = 0;
-    let frameDiff = 0;
-    for (let i = 1; i < size; i++) {
-      const s = x[start + i]!;
-      const d = s - x[start + i - 1]!;
-      frameEnergy += s * s;
-      frameDiff += d * d;
-    }
-    if (Math.sqrt(frameEnergy / size) < SILENCE_RMS) continue;
-    activeFrames += 1;
-
-    const hz = framePitchHz(x, start, size, rate);
-    if (hz == null) continue;
-    pitches.push(hzToSemitones(hz));
-    energy += frameEnergy;
-    diffEnergy += frameDiff;
+export const effortFeaturesOf = (measures: TakeMeasures | null): EffortFeatures | null => {
+  const hz = measures?.f0_median_hz;
+  const brightnessDb = measures?.brightness_db;
+  if (hz == null || !(hz > 0) || brightnessDb == null || !Number.isFinite(brightnessDb)) {
+    return null;
   }
-
-  if (activeFrames < 5 || pitches.length < 3 || energy <= 0 || diffEnergy <= 0) return null;
-  pitches.sort((a, b) => a - b);
-
   return {
-    f0MedianSt: medianOfSorted(pitches),
-    brightnessDb: 10 * Math.log10(diffEnergy / energy),
-    voicedRatio: pitches.length / activeFrames,
+    f0MedianSt: hzToSemitones(hz),
+    brightnessDb,
+    voicedRatio: measures?.voiced_ratio ?? 0,
   };
 };

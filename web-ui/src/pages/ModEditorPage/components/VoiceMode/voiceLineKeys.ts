@@ -1,6 +1,7 @@
 import type { VoiceLinePreview } from '../../../../api';
 
-export type PlayKind = 'source' | 'translation';
+/** `designed`: the original take converted into the speaker's designed voice. */
+export type PlayKind = 'source' | 'translation' | 'designed';
 
 export const lineKey = (line: VoiceLinePreview): string =>
   `${line.originPlugin ?? ''}/${line.speakerKey}:${line.lineKey}:${line.variant}`;

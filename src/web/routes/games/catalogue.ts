@@ -51,6 +51,8 @@ export interface GameInfo {
   vocalEffort: boolean;
   /** True when the game's voice adapter can send S2 sound tags for the sounds a line's text marks. */
   soundTags: boolean;
+  /** True when the game's dub can use designed voices in place of the original actors'. */
+  designedVoices: boolean;
 }
 
 const gameInfo = (id: string): GameInfo => {
@@ -70,6 +72,7 @@ const gameInfo = (id: string): GameInfo => {
     media: plugin.media != null,
     vocalEffort: plugin.voice?.loadLineDirections != null,
     soundTags: plugin.voice?.soundTags === true,
+    designedVoices: plugin.voice?.designedVoices === true,
   };
 };
 

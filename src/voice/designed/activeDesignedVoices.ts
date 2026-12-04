@@ -1,0 +1,114 @@
+/**
+ * The designed voices synthesis actually uses for a game.
+ *
+ * Voices are stored per game (`designStore`), but a take is cloned from one only
+ * for a game that has them switched on (Settings → Voice, `voice.game_tts`,
+ * `voiceSource: 'designed'`). Everything that stamps a take or picks its
+ * reference asks here, so a game on original voices behaves exactly as it did
+ * before designed voices existed.
+ */
+import type { Tx } from '../../db';
+import { referenceGameKey } from '../../games/referenceKey';
+import { findGamePlugin } from '../../games/registry';
+import { getAllProjectSettings } from '../../web/services/projectSettings';
+import { gameTtsMatchFor } from '../gameTtsSettings';
+import { VOICE_CONVERSION_DEFAULTS, voiceConversionVersion } from './convertedClips';
+import {
+  designSpeakerKey,
+  findAssignedVoiceDesigns,
+  type AssignedVoiceDesign,
+} from './designStore';
+import { applyVoiceFx } from './serviceClients';
+import { voiceEffectChain, voiceEffectStamp } from './voiceEffect';
+
+export type ActiveDesignedVoices = {
+  /** Reference game key the voices belong to. */
+  game: string;
+  /** Conversion a line's clip must have been made with. */
+  vcVersion: string;
+  /** Speakers that have a voice, keyed by {@link designSpeakerKey}. */
+  bySpeaker: ReadonlyMap<string, AssignedVoiceDesign>;
+};
+
+/** Whether the game's voice paths know designed voices at all (`GameVoiceAdapter`). */
+export const gameSupportsDesignedVoices = (game: string | null | undefined): boolean =>
+  findGamePlugin(game)?.voice?.designedVoices === true;
+
+/** Whether the game clones its takes from designed voices. */
+export const designedVoicesSwitchedOn = async (
+  db: Tx,
+  game: string | null | undefined,
+): Promise<boolean> => {
+  if (!gameSupportsDesignedVoices(game)) return false;
+  const settings = await getAllProjectSettings(db);
+  return gameTtsMatchFor(settings['voice.game_tts'], game).voiceSource === 'designed';
+};
+
+/**
+ * The voices the game's speakers have, whether or not the game clones from them
+ * yet: lines are converted, and voices made, before the switch is turned.
+ */
+export const loadDesignedVoices = async (
+  db: Tx,
+  game: string | null | undefined,
+): Promise<ActiveDesignedVoices> => ({
+  game: referenceGameKey(game),
+  vcVersion: voiceConversionVersion(VOICE_CONVERSION_DEFAULTS),
+  bySpeaker: await findAssignedVoiceDesigns(db, game),
+});
+
+/** The voices of the game's speakers; null when the game clones from the original actors. */
+export const loadActiveDesignedVoices = async (
+  db: Tx,
+  game: string | null | undefined,
+): Promise<ActiveDesignedVoices | null> =>
+  (await designedVoicesSwitchedOn(db, game)) ? loadDesignedVoices(db, game) : null;
+
+export const designedVoiceOf = (
+  voices: ActiveDesignedVoices,
+  speakerKey: string | null | undefined,
+): AssignedVoiceDesign | null => voices.bySpeaker.get(designSpeakerKey(speakerKey ?? '')) ?? null;
+
+/**
+ * What a take's version stamp says about its voice: nothing (null) for a game
+ * on original voices, else the speaker's design, the conversion and the effect
+ * put over the take, if any. A speaker without a voice gets a stamp no take can
+ * carry, so a take cloned from the actor is never taken for current.
+ *
+ * @example designedVoiceStamp(voices, 'MaleBoston') // 'designed:12:3f9a0c5d2b7e8a41'
+ * @example designedVoiceStamp(voices, 'NPCMStrong') // 'designed:14:3f9a0c5d2b7e8a41:creature-b80bd581'
+ */
+export const designedVoiceStamp = (
+  voices: ActiveDesignedVoices | null,
+  speakerKey: string | null | undefined,
+): string | null => {
+  if (!voices) return null;
+  const assigned = designedVoiceOf(voices, speakerKey);
+  if (!assigned) return 'designed:none';
+  const voice = `designed:${assigned.design.id}:${voices.vcVersion.slice(0, 16)}`;
+  return assigned.effect ? `${voice}:${voiceEffectStamp(assigned.effect)}` : voice;
+};
+
+/**
+ * The take as the speaker's effect leaves it; the same buffer for a speaker
+ * without one, or a game on original voices. The take is scored against its
+ * reference before this, never after: the effect is not the voice.
+ */
+export const applyDesignedVoiceEffect = async (
+  wav: Buffer,
+  voices: ActiveDesignedVoices | null | undefined,
+  speakerKey: string | null | undefined,
+  signal?: AbortSignal,
+): Promise<Buffer> => {
+  const effect = voices ? designedVoiceOf(voices, speakerKey)?.effect : null;
+  if (!effect) return wav;
+  return applyVoiceFx({ audio: wav, chain: voiceEffectChain(effect), signal });
+};
+
+/** The game uses designed voices and this speaker has none yet: nothing to clone from. */
+export const lacksDesignedVoice = (
+  voices: ActiveDesignedVoices | null,
+  speakerKey: string | null | undefined,
+): boolean => voices != null && designedVoiceOf(voices, speakerKey) == null;
+
+export const NO_DESIGNED_VOICE_MESSAGE = 'the speaker has no designed voice';

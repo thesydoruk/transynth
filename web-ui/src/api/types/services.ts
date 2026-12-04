@@ -1,4 +1,13 @@
-export type ServiceKind = 'llm' | 'embed' | 'tts' | 'asr' | 'separate' | 'tools';
+export type ServiceKind =
+  | 'llm'
+  | 'embed'
+  | 'tts'
+  | 'asr'
+  | 'separate'
+  | 'tools'
+  | 'vc'
+  | 'voice-design'
+  | 'voice-fx';
 
 export type ServiceSource = 'settings' | 'legacy-llm' | 'env' | 'asr';
 

@@ -7,7 +7,17 @@ import { Button } from '../../../components/Button';
 import parentS from '../SettingsPage.module.scss';
 import s from './ServicesTab.module.scss';
 
-const SERVICE_KINDS: ServiceKind[] = ['llm', 'embed', 'tts', 'asr', 'separate', 'tools'];
+const SERVICE_KINDS: ServiceKind[] = [
+  'llm',
+  'embed',
+  'tts',
+  'asr',
+  'separate',
+  'tools',
+  'vc',
+  'voice-design',
+  'voice-fx',
+];
 
 type ServiceRowDraft = {
   kind: ServiceKind;

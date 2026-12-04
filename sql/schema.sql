@@ -862,6 +862,13 @@ ALTER TABLE voice_clip_effort ADD COLUMN IF NOT EXISTS tag_override TEXT;
 -- NULL `analyzed_at` tells analysis the take still has to be measured.
 ALTER TABLE voice_clip_effort ALTER COLUMN analyzed_at DROP NOT NULL;
 
+-- Which analyzer measured the take (`analyzer` of voice-fx `POST /v1/analyze`) and all it
+-- reported, by the service's own names. A take measured by another analyzer than the one the
+-- rules expect counts as not measured: rows from before the service have NULL here and are
+-- measured again by the next analysis, their tags staying in force until it finishes.
+ALTER TABLE voice_clip_effort ADD COLUMN IF NOT EXISTS analyzer TEXT;
+ALTER TABLE voice_clip_effort ADD COLUMN IF NOT EXISTS measures JSONB;
+
 DROP INDEX IF EXISTS idx_voice_clip_effort_tagged;
 CREATE INDEX IF NOT EXISTS idx_voice_clip_effort_effective
   ON voice_clip_effort(mod_id)
@@ -983,6 +990,69 @@ CREATE TABLE IF NOT EXISTS reference_voice_takes (
   created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   PRIMARY KEY (game, tgt_lang, source_sha1, tts_text_version)
+);
+
+-- ── Designed voices ──────────────────────────────────────────────────────────
+-- A voice that belongs to nobody: a sample made from a description by the
+-- voice-design service, or a recording the operator uploaded. It replaces the
+-- original actor as the TTS reference. The audio sits under
+-- `_designed_voice/{game}/designs/{id}.flac` in mod storage; `game` is the
+-- reference game key, as in reference_voice_takes. The embedding (ECAPA, unit
+-- length) and the pitch (semitones above 55 Hz) are what a voice is picked by.
+CREATE TABLE IF NOT EXISTS voice_designs (
+  id              BIGSERIAL PRIMARY KEY,
+  game            TEXT NOT NULL,
+  origin          TEXT NOT NULL CHECK (origin IN ('designed', 'uploaded')),
+  label           TEXT NOT NULL DEFAULT '',
+  instruct        TEXT,
+  ref_text        TEXT,
+  audio_sha1      TEXT NOT NULL,
+  file_size       BIGINT NOT NULL,
+  duration_sec    DOUBLE PRECISION NOT NULL,
+  pitch_st        DOUBLE PRECISION,
+  embedding       REAL[],
+  embedding_model TEXT,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_voice_designs_game ON voice_designs(game);
+
+-- Which designed voice a speaker has. One voice per (game, speaker key), so a
+-- mod that reuses a vanilla voice type gets the same voice as the base game.
+-- `speaker_key` is lower-cased. The actor's own measurements at the time of the
+-- pick are kept to show how far the voice is from the original.
+CREATE TABLE IF NOT EXISTS voice_design_assignments (
+  game             TEXT NOT NULL,
+  speaker_key      TEXT NOT NULL,
+  design_id        BIGINT NOT NULL REFERENCES voice_designs(id) ON DELETE RESTRICT,
+  actor_similarity DOUBLE PRECISION,
+  actor_pitch_st   DOUBLE PRECISION,
+  assigned_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (game, speaker_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_voice_design_assignments_design
+  ON voice_design_assignments(design_id);
+
+-- An effect put over every finished take of the speaker (`VOICE_EFFECTS`, e.g.
+-- `creature` for a super mutant); NULL for a plain voice. It belongs to the
+-- speaker, not to the voice: another voice given to the speaker keeps it.
+ALTER TABLE voice_design_assignments ADD COLUMN IF NOT EXISTS effect TEXT;
+
+-- An original line converted into a designed voice (the performance stays, the
+-- timbre changes): the TTS reference of that line. Content-addressed like the
+-- reference voice store, by the original file's SHA-1, the voice and the
+-- conversion settings (`vc_version`), so it outlives the mod. Files:
+-- `_designed_voice/{game}/converted/{design_id}/{sha1[0:2]}/{sha1}-{version[0:16]}.flac`.
+CREATE TABLE IF NOT EXISTS voice_converted_clips (
+  game         TEXT NOT NULL,
+  source_sha1  TEXT NOT NULL,
+  design_id    BIGINT NOT NULL REFERENCES voice_designs(id) ON DELETE CASCADE,
+  vc_version   TEXT NOT NULL,
+  file_size    BIGINT NOT NULL,
+  duration_sec DOUBLE PRECISION,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (game, source_sha1, design_id, vc_version)
 );
 
 -- ── Narrator gender (BOOK/TERM/NOTE) ─────────────────────────────────────────

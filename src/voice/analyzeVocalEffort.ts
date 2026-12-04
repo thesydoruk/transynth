@@ -2,11 +2,13 @@
  * Measure the vocal effort of a mod's original takes and store which lines
  * get an effort tag.
  *
- * Every take is decoded and measured once (the slow part — a base game has
- * over a hundred thousand); a later run measures only the takes it has not
- * seen and then decides again for all of them, because one new take can move
- * its speaker's baseline. Nothing here synthesizes or touches a localized
- * take: the tags only take effect where a game has them switched on.
+ * Every take is decoded here and measured by the voice-fx service once (the
+ * slow part — a base game has over a hundred thousand); a later run measures
+ * only the takes it has not seen, or that another analyzer measured, and then
+ * decides again for all of them, because one new take can move its speaker's
+ * baseline. A run with nothing left to measure does not call the service.
+ * Nothing here synthesizes or touches a localized take: the tags only take
+ * effect where a game has them switched on.
  *
  * Measurements are saved chunk by chunk (see `measureTakesInChunks`), so a
  * stopped or killed run is resumed by running it again. A stopped run does not
@@ -20,13 +22,15 @@ import type { Tx } from '../db';
 import { gamePlugin } from '../games/registry';
 import { loadModImportPaths } from '../import/mod/resolvePaths';
 import { loadImportedMod } from '../modImport';
+import { takeAnalyzerName } from './designed/serviceClients';
 import type { VoiceFileEntry } from './discoverVoiceFiles';
-import { EFFORT_TAKES_PER_THREAD, measureTakeEffortOffThread } from './effortMeasurePool';
 import { voiceTranslationMapKey } from './loadVoiceTranslations';
+import { measureTakeEffort } from './measureTakeEffort';
 import { measureTakesInChunks, type MeasureTakesResult } from './measureTakesInChunks';
 import { canSynthesizeVoiceLine } from './prepareVoiceTtsText';
 import { saveClipEffortFeatures } from './saveClipEffortFeatures';
 import {
+  EFFORT_ANALYZER,
   buildSpeakerBaselines,
   planVocalEffort,
   type EffortClip,
@@ -41,7 +45,7 @@ export type AnalyzeVocalEffortResult = {
   takes: number;
   /** Takes decoded and measured in this run. */
   measured: number;
-  /** Takes that could not be decoded; they are tried again next time. */
+  /** Takes that could not be decoded or measured; they are tried again next time. */
   failed: number;
   /** Takes whose line has words to say; grunts and sound labels are never tagged. */
   spokenTakes: number;
@@ -63,10 +67,7 @@ export type AnalyzeVocalEffortResult = {
 };
 
 export type AnalyzeVocalEffortOptions = {
-  /**
-   * Threads that decode and measure takes; `VOICE_EFFORT_WORKERS` when left out.
-   * Analyses running at once share the threads of the first.
-   */
+  /** Takes decoded and sent to the service at once; `VOICE_EFFORT_WORKERS` when left out. */
   workers?: number;
   /** Measure every take again instead of only the new ones. */
   force?: boolean;
@@ -83,6 +84,20 @@ export type AnalyzeVocalEffortOptions = {
 };
 
 const DEFAULT_CHUNK_SIZE = 500;
+
+/**
+ * Stop before a hundred thousand takes are decoded for a service that cannot
+ * measure them the way the rules expect (an image older or newer than this code).
+ */
+const requireEffortAnalyzer = async (): Promise<void> => {
+  const analyzer = await takeAnalyzerName();
+  if (analyzer !== EFFORT_ANALYZER) {
+    throw new Error(
+      `voice-fx measures takes with ${analyzer ?? 'nothing (it has no /v1/analyze)'}, ` +
+        `the effort rules expect ${EFFORT_ANALYZER}: update the voice-fx service`,
+    );
+  }
+};
 
 export const analyzeModVocalEffort = async (
   db: Tx,
@@ -146,28 +161,33 @@ export const analyzeModVocalEffort = async (
   const pending = [...takes].filter(([key]) => !features.has(key));
   const earlier = takes.size - pending.length;
   options.onProgress?.(earlier, takes.size);
+  if (pending.length > 0) await requireEffortAnalyzer();
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-effort-'));
-  const workers = Math.max(1, Math.floor(options.workers ?? CONFIG.voiceEffortWorkers));
   let measuredRun: MeasureTakesResult;
   try {
     measuredRun = await measureTakesInChunks({
       pending,
-      // Enough takes in flight to keep every thread's slots full.
-      workers: workers * EFFORT_TAKES_PER_THREAD,
+      workers: Math.max(1, Math.floor(options.workers ?? CONFIG.voiceEffortWorkers)),
       chunkSize: options.chunkSize ?? DEFAULT_CHUNK_SIZE,
       shouldCancel: options.shouldCancel,
-      measure: (take, i) =>
-        measureTakeEffortOffThread(take.entry, path.join(tempRoot, String(i)), workers),
+      measure: async (take, i) => {
+        const measured = await measureTakeEffort(take.entry, path.join(tempRoot, String(i)));
+        // A service replaced mid-run: its numbers are not the ones this run plans from.
+        if (measured.analyzer !== EFFORT_ANALYZER) throw new Error('measured by another analyzer');
+        return measured;
+      },
       save: (chunk) =>
         saveClipEffortFeatures(
           db,
           modId,
-          chunk.map(({ take, features: measured }) => ({
+          chunk.map(({ take, features: measured, analyzer, measures }) => ({
             speakerKey: take.speakerKey,
             lineKey: take.entry.lineKey,
             variant: take.entry.variant,
             originPlugin: take.entry.originPlugin,
             features: measured,
+            analyzer,
+            measures,
           })),
         ),
       onTake: (handled) => {

@@ -9,6 +9,7 @@ import { gamePlugin } from '../games/registry';
 import { loadModImportPaths } from '../import/mod/resolvePaths';
 import { log } from '../logger';
 import { loadImportedMod } from '../modImport';
+import { designedVoiceStamp, loadActiveDesignedVoices } from './designed/activeDesignedVoices';
 import { prepareVoiceTtsText } from './prepareVoiceTtsText';
 import type { ReuseVoiceDestLine, ReuseVoiceLineKey } from './reuseSynthesizedVoiceMatch';
 import { voiceTakesOf } from './takeFormat';
@@ -39,6 +40,7 @@ export const ttsVersionForLine = (line: ReuseVoiceLineKey, tgtLang: string): str
     speakerSource: line.speakerSource ?? line.sourceText,
     effortTag: line.effortTag,
     soundTags: line.soundTags,
+    voice: line.voice,
   });
   if (prepared.action === 'synthesize') {
     return voiceTtsPayloadVersionFromPrepared(prepared, tgtLang);
@@ -91,6 +93,7 @@ export const loadVoiceReuseSnapshot = async (
   const storedSimilarities = await loadVoiceSimilarityMap(db, modId, lang);
   const effortTags = await loadActiveVoiceEffortTags(db, modId, mod.game);
   const soundTags = await soundTagsSwitchedOn(db, mod.game);
+  const designedVoices = await loadActiveDesignedVoices(db, mod.game);
   const localizeDir = paths.localizeDir;
   // A take counts as there only with the files that travel with it.
   const sidecarExtensions = voiceTakesOf(voice).sidecarExtensions;
@@ -120,6 +123,7 @@ export const loadVoiceReuseSnapshot = async (
       take.entry.originPlugin,
     ),
     soundTags,
+    voice: designedVoiceStamp(designedVoices, take.speakerKey),
     sourceAbsPath: take.entry.absolutePath,
     sourceRelPath: take.entry.relPath,
     destRelPath: take.destRelPath,

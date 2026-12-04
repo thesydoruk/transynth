@@ -27,7 +27,13 @@ const seed = async (db: Parameters<typeof saveClipEffort>[0], modId: number) =>
 
 const switchOn = (db: Parameters<typeof setProjectSetting>[0]) =>
   setProjectSetting(db, 'voice.game_tts', {
-    fo4: { matchLoudness: true, matchTiming: true, effortTags: true, soundTags: false },
+    fo4: {
+      matchLoudness: true,
+      matchTiming: true,
+      effortTags: true,
+      soundTags: false,
+      voiceSource: 'original',
+    },
   });
 
 describe('regenerate effort choice', () => {
@@ -42,7 +48,13 @@ describe('regenerate effort choice', () => {
   it('applies no choice to a game that never tags lines', async () => {
     const modId = await insertMod(db(), { game: 'disco' });
     await setProjectSetting(db(), 'voice.game_tts', {
-      disco: { matchLoudness: true, matchTiming: true, effortTags: true, soundTags: false },
+      disco: {
+        matchLoudness: true,
+        matchTiming: true,
+        effortTags: true,
+        soundTags: false,
+        voiceSource: 'original',
+      },
     });
     expect(await resolveRegenerateEffort(db(), modId, 'disco', 'loud', line)).toBeNull();
   });

@@ -10,6 +10,11 @@
  */
 import type { Tx } from '../../../db';
 import { resolveImportPackages, toDiskPath } from '../../../modImport';
+import {
+  designedVoiceStamp,
+  lacksDesignedVoice,
+  loadActiveDesignedVoices,
+} from '../../../voice/designed/activeDesignedVoices';
 import { voiceTranslationMapKey } from '../../../voice/loadVoiceTranslations';
 import { localizeVoicePackage } from './localizeVoicePackage';
 import { canSynthesizeVoiceLine, prepareVoiceTtsText } from '../../../voice/prepareVoiceTtsText';
@@ -45,6 +50,7 @@ export const countCreationEngineVoiceWork = async (
   const speakerFilter = request.speakerKey?.trim() || '';
   const effortTags = await loadActiveVoiceEffortTags(db, modId, request.game);
   const soundTags = await soundTagsSwitchedOn(db, request.game);
+  const designedVoices = await loadActiveDesignedVoices(db, request.game);
   let total = 0;
 
   for (const pkg of packages) {
@@ -68,6 +74,8 @@ export const countCreationEngineVoiceWork = async (
       if (!canSynthesizeVoiceLine(row.source, row.translation, row.edid)) continue;
 
       const speakerKey = voiceSpeakerKey(entry, work.voiceRootRel);
+      // The job leaves such lines (`localizeVoicePackage`), so they are not its work.
+      if (lacksDesignedVoice(designedVoices, speakerKey)) continue;
       const prepared = prepareVoiceTtsText({
         lineSource: row.source,
         translation: row.translation,
@@ -81,6 +89,7 @@ export const countCreationEngineVoiceWork = async (
           entry.originPlugin,
         ),
         soundTags,
+        voice: designedVoiceStamp(designedVoices, speakerKey),
       });
       if (prepared.action !== 'synthesize') continue;
 

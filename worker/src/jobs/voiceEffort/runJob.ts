@@ -34,7 +34,7 @@ export type VoiceEffortProgressEvent =
   | { type: 'cancelled'; done: number; total: number }
   | { type: 'error'; error: string };
 
-/** A take is measured in a few milliseconds; the browser needs a step a second at most. */
+/** A take is measured in tens of milliseconds; the browser needs a step a second at most. */
 const PROGRESS_EVERY_MS = 1000;
 
 type Analyze = (

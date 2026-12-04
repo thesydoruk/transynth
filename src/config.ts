@@ -208,10 +208,10 @@ export const CONFIG = {
   tmApplyWorkers: parseMaxParallel(process.env.TM_APPLY_WORKERS, 1, 16),
 
   /**
-   * Threads that decode and measure original takes in a vocal effort analysis (default 1).
-   * The pool is per process: analyses running at once share it.
+   * Original takes a vocal effort analysis decodes and sends to the voice-fx service at
+   * once (default 8). The service's own limit caps what it measures at a time.
    */
-  voiceEffortWorkers: parseMaxParallel(process.env.VOICE_EFFORT_WORKERS, 1, 32),
+  voiceEffortWorkers: parseMaxParallel(process.env.VOICE_EFFORT_WORKERS, 8, 32),
 
   /** Parallel heuristic workers per skip-detect job (default 4). */
   skipDetectWorkers: parseMaxParallel(process.env.SKIP_DETECT_WORKERS, 4, 16),

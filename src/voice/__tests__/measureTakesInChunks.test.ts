@@ -1,8 +1,14 @@
 import { describe, expect, it } from '@jest/globals';
 import { measureTakesInChunks, type MeasuredTake } from '../measureTakesInChunks';
-import type { EffortFeatures } from '../vocalEffort';
+import type { TakeMeasurement } from '../measureTakeEffort';
 
-const FEATURES: EffortFeatures = { f0MedianSt: 20, brightnessDb: -5, voicedRatio: 0.7 };
+const FEATURES = { f0MedianSt: 20, brightnessDb: -5, voicedRatio: 0.7 };
+const MEASURED: TakeMeasurement = {
+  features: FEATURES,
+  analyzer: 'praat-ac-1',
+  measures: { f0_median_hz: 317.5, brightness_db: -5, voiced_ratio: 0.7 },
+};
+const NO_SPEECH: TakeMeasurement = { features: null, analyzer: 'praat-ac-1', measures: null };
 
 const pendingOf = (count: number): Array<[string, number]> =>
   Array.from({ length: count }, (_, i) => [`take-${i}`, i] as [string, number]);
@@ -17,11 +23,13 @@ describe('measureTakesInChunks', () => {
       chunkSize: 2,
       measure: async (take) => {
         order.push(`measure ${take}`);
-        return take === 3 ? null : FEATURES;
+        return take === 3 ? NO_SPEECH : MEASURED;
       },
       save: async (chunk: ReadonlyArray<MeasuredTake<number>>) => {
         order.push('save');
         saved.push(chunk.map((item) => item.key).sort());
+        // What the service said goes to the store whole, with the name of its analyzer.
+        expect(chunk.every((item) => item.analyzer === 'praat-ac-1')).toBe(true);
       },
     });
 
@@ -45,7 +53,7 @@ describe('measureTakesInChunks', () => {
       chunkSize: 10,
       measure: async (take) => {
         if (take === 1) throw new Error('not a FUZ file');
-        return FEATURES;
+        return MEASURED;
       },
       save: async (chunk) => {
         saved.push(...chunk.map((item) => item.key));
@@ -69,7 +77,7 @@ describe('measureTakesInChunks', () => {
       shouldCancel: () => stop,
       measure: async (take) => {
         if (take === 1) stop = true;
-        return FEATURES;
+        return MEASURED;
       },
       save: async (chunk) => {
         saved.push(...chunk.map((item) => item.key));
@@ -86,7 +94,7 @@ describe('measureTakesInChunks', () => {
       pending: [],
       workers: 4,
       chunkSize: 500,
-      measure: async () => FEATURES,
+      measure: async () => MEASURED,
       save: async () => {
         saves += 1;
       },

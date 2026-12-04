@@ -14,15 +14,19 @@ export type VoiceTtsPayload = {
   text: string;
   speakerText?: string;
   language: string;
+  /** Stamp of a designed voice; absent for a take cloned from the original actor. */
+  voice?: string;
 };
 
 /** Stable SHA-256 of the TTS request text fields (order-independent JSON). */
 export const computeVoiceTtsPayloadVersion = (payload: VoiceTtsPayload): string => {
+  // `voice` is written only when set, so the stamps of takes made before it existed hold.
   const canonical = JSON.stringify({
     audioPost: VOICE_AUDIO_POST_VERSION,
     language: payload.language,
     speakerText: payload.speakerText?.trim() ?? '',
     text: payload.text.trim(),
+    ...(payload.voice ? { voice: payload.voice } : {}),
   });
   return crypto.createHash('sha256').update(canonical, 'utf8').digest('hex');
 };
@@ -54,6 +58,7 @@ export const voiceTtsPayloadVersionFromPrepared = (
     text: voiceTtsRequestText(prepared),
     speakerText: speakerText ?? prepared.speakerText,
     language: resolveTtsLanguage(tgtLang),
+    voice: prepared.voice,
   });
 
 export const isVoiceSynthesisCurrent = (

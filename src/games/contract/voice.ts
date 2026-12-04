@@ -184,6 +184,13 @@ export type GameVoiceAdapter = {
    */
   readonly takes?: VoiceTakeFormat;
 
+  /**
+   * The game's takes can be cloned from designed voices (`src/voice/designed`):
+   * its synthesis paths stamp a take with its speaker's voice and pick the
+   * converted clip as reference. Without it the setting does not apply to the game.
+   */
+  readonly designedVoices?: boolean;
+
   /** TTS text-prep rules — how `*…*` and friends are treated before synthesis. */
   readonly markupStyle: VoiceTtsMarkupStyle;
 

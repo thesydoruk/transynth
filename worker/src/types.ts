@@ -29,6 +29,8 @@ export const JOB_KINDS = [
   'gender-detect',
   'voice-generate',
   'voice-effort',
+  'voice-convert',
+  'voice-design',
   'batch-translate',
   'apply-imported',
   'mod-import',

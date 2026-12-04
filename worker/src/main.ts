@@ -78,7 +78,11 @@ const activeOnServedQueues = () => listActiveJobs(servedNames);
 
 await migrateJobsToDedicatedQueues();
 // Voice synthesis (tts) and vocal effort analysis (cpu) resume after a restart.
-if (servedIds.includes('tts') || servedIds.includes(queueIdForKind('voice-effort'))) {
+if (
+  servedIds.includes('tts') ||
+  servedIds.includes(queueIdForKind('voice-effort')) ||
+  servedIds.includes(queueIdForKind('voice-convert'))
+) {
   await recoverOrphanedVoiceGenerateJobs({ getActiveJobs: activeOnServedQueues });
 }
 if (servedIds.includes('llm')) {

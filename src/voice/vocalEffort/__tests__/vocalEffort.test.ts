@@ -1,72 +1,42 @@
 import { buildSpeakerBaseline, effortZScores } from '../baseline';
 import { applyEffortTag, decideVocalEffort, hasEffortCue, markedEffortTag } from '../decide';
-import { extractEffortFeatures, type EffortFeatures } from '../features';
-
-const SAMPLE_RATE = 44_100;
-
-/**
- * A harmonic tone standing in for a voice: `f0` sets the pitch, `rolloff` how
- * fast the overtones fade (small = bright, pushed voice).
- */
-const tone = (f0: number, rolloff: number, seconds = 1): Int16Array => {
-  const samples = new Int16Array(Math.floor(SAMPLE_RATE * seconds));
-  for (let i = 0; i < samples.length; i++) {
-    let value = 0;
-    for (let harmonic = 1; harmonic <= 12; harmonic++) {
-      value +=
-        Math.sin((2 * Math.PI * f0 * harmonic * i) / SAMPLE_RATE) / Math.pow(harmonic, rolloff);
-    }
-    samples[i] = Math.round(value * 6000);
-  }
-  return samples;
-};
+import { effortFeaturesOf, type EffortFeatures } from '../features';
 
 const semitonesToHz = (st: number): number => 100 * Math.pow(2, st / 12);
 
+/**
+ * A clip as the analysis service would measure it: `f0` is its median pitch in
+ * Hz, `rolloff` how fast the overtones fade (small = bright, pushed voice) —
+ * about 12.5 dB of brightness for each unit, as harmonic tones measure.
+ */
 const features = (f0: number, rolloff: number): EffortFeatures => {
-  const result = extractEffortFeatures(tone(f0, rolloff), SAMPLE_RATE);
+  const result = effortFeaturesOf({
+    f0_median_hz: f0,
+    brightness_db: 3.3 - 12.5 * rolloff,
+    voiced_ratio: 1,
+  });
   if (!result) throw new Error('expected features');
   return result;
 };
 
-describe('extractEffortFeatures', () => {
-  it.each([110, 220, 440])('finds a %d Hz pitch', (f0) => {
-    const hz = semitonesToHz(features(f0, 1.5).f0MedianSt);
-    expect(Math.abs(hz - f0) / f0).toBeLessThan(0.05);
-  });
-
-  it('reads a flatter spectrum as brighter', () => {
-    expect(features(200, 0.7).brightnessDb).toBeGreaterThan(features(200, 2).brightnessDb + 3);
-  });
-
-  it('is unaffected by level', () => {
-    const quiet = tone(200, 1.5).map((s) => Math.round(s / 3));
-    const loud = extractEffortFeatures(tone(200, 1.5), SAMPLE_RATE)!;
-    const soft = extractEffortFeatures(quiet, SAMPLE_RATE)!;
-    expect(soft.brightnessDb).toBeCloseTo(loud.brightnessDb, 1);
-    expect(soft.f0MedianSt).toBeCloseTo(loud.f0MedianSt, 1);
-  });
-
-  it('does not hear hiss between the words as brightness', () => {
-    const voiced = tone(200, 2);
-    // A sibilant: loud white noise, far brighter than the voice around it.
-    let seed = 12345;
-    const hiss = new Int16Array(SAMPLE_RATE / 2).map(() => {
-      seed = (seed * 1103515245 + 12345) % 2147483648;
-      return Math.round((seed / 2147483648 - 0.5) * 16000);
+describe('effortFeaturesOf', () => {
+  it('reads the pitch in semitones above 100 Hz and the brightness as it is', () => {
+    expect(effortFeaturesOf({ f0_median_hz: 200, brightness_db: -6.1, voiced_ratio: 0.7 })).toEqual(
+      { f0MedianSt: 12, brightnessDb: -6.1, voicedRatio: 0.7 },
+    );
+    expect(effortFeaturesOf({ f0_median_hz: 50, brightness_db: -9 })).toEqual({
+      f0MedianSt: -12,
+      brightnessDb: -9,
+      voicedRatio: 0,
     });
-    const withHiss = new Int16Array([...voiced, ...hiss, ...voiced]);
-
-    const clean = extractEffortFeatures(voiced, SAMPLE_RATE)!;
-    const hissed = extractEffortFeatures(withHiss, SAMPLE_RATE)!;
-    expect(hissed.voicedRatio).toBeLessThan(0.9);
-    // The frames straddling voice and hiss still count; over every frame the gap is ~15 dB.
-    expect(Math.abs(hissed.brightnessDb - clean.brightnessDb)).toBeLessThan(2);
   });
 
-  it('returns null for silence and for clips too short to judge', () => {
-    expect(extractEffortFeatures(new Int16Array(SAMPLE_RATE), SAMPLE_RATE)).toBeNull();
-    expect(extractEffortFeatures(tone(200, 1.5, 0.02), SAMPLE_RATE)).toBeNull();
+  it('has nothing to say of a take the service could not measure', () => {
+    expect(effortFeaturesOf(null)).toBeNull();
+    expect(effortFeaturesOf({})).toBeNull();
+    expect(effortFeaturesOf({ f0_median_hz: null, brightness_db: -6 })).toBeNull();
+    expect(effortFeaturesOf({ f0_median_hz: 0, brightness_db: -6 })).toBeNull();
+    expect(effortFeaturesOf({ f0_median_hz: 180, brightness_db: null })).toBeNull();
   });
 });
 
@@ -152,6 +122,88 @@ describe('decideVocalEffort', () => {
     expect(decideVocalEffort({ acoustic: highOnly, sourceText: 'Hear me?!' }).tag).toBeNull();
     expect(decideVocalEffort({ acoustic: brightOnly, sourceText: 'Shit!' }).tag).toBeNull();
     expect(decideVocalEffort({ acoustic: highOnly }).strength).toBeCloseTo(0.1);
+  });
+});
+
+describe('a voice that is bright already', () => {
+  // Strong: his `!` lines climb in pitch and have no room to get brighter.
+  const raised = { f0Median: 3.6, brightness: 0.3 };
+  const lift = { f0St: 8.8, brightnessDb: 0.5 };
+
+  it('is shouting on a cued line whose pitch is raised', () => {
+    const decision = decideVocalEffort({
+      acoustic: raised,
+      lift,
+      brightnessDb: -4.9,
+      sourceText: 'Strong smash!',
+    });
+    expect(decision).toEqual({ strength: 0.3, cued: true, tag: 'shouting' });
+  });
+
+  it('needs the cue, the raised pitch and the brightness of a shout', () => {
+    const signals = { acoustic: raised, lift, brightnessDb: -4.9, sourceText: 'Strong smash!' };
+    expect(decideVocalEffort({ ...signals, sourceText: 'Strong smash.' }).tag).toBeNull();
+    expect(
+      decideVocalEffort({ ...signals, acoustic: { f0Median: 1.2, brightness: 0.3 } }).tag,
+    ).toBeNull();
+    expect(decideVocalEffort({ ...signals, brightnessDb: -7.3 }).tag).toBeNull();
+  });
+
+  it('is not shouting when the line is duller than the speaker usually is', () => {
+    const duller = { f0St: 8.8, brightnessDb: -0.6 };
+    expect(
+      decideVocalEffort({
+        acoustic: { f0Median: 3.6, brightness: -0.4 },
+        lift: duller,
+        brightnessDb: -5.2,
+        sourceText: 'Strong smash!',
+      }).tag,
+    ).toBeNull();
+  });
+});
+
+describe('a clip far above the calm voice', () => {
+  // A raider's yell: his calm lines spread wide, so the z-scores stay small.
+  const wideBaseline = { f0Median: 2.07, brightness: 1.35 };
+  const far = { f0St: 10.9, brightnessDb: 2.2 };
+
+  it('is a shout without a cue and below the shout strength', () => {
+    const decision = decideVocalEffort({
+      acoustic: wideBaseline,
+      lift: far,
+      sourceText: "I'm coming in there, and I'm going to skin every last one of you.",
+    });
+    expect(decision).toEqual({ strength: 1.35, cued: false, tag: 'shouting' });
+  });
+
+  it('is a shout for a cued line the strength gate leaves out', () => {
+    expect(
+      decideVocalEffort({ acoustic: wideBaseline, lift: far, sourceText: 'Get in there!' }).tag,
+    ).toBe('shouting');
+  });
+
+  it('takes the place of loud for an uncued line pushed that hard', () => {
+    const harder = { f0Median: 3.4, brightness: 2.6 };
+    expect(decideVocalEffort({ acoustic: harder, lift: far, sourceText: 'I said no.' }).tag).toBe(
+      'shouting',
+    );
+  });
+
+  it('needs the pitch that high and the voice brighter than calm', () => {
+    const lower = { f0St: 9.4, brightnessDb: 2.4 };
+    const dull = { f0St: 11.8, brightnessDb: 0.2 };
+    expect(
+      decideVocalEffort({ acoustic: wideBaseline, lift: lower, sourceText: 'Here.' }).tag,
+    ).toBe(null);
+    expect(
+      decideVocalEffort({ acoustic: wideBaseline, lift: dull, sourceText: 'Ya hear me?' }).tag,
+    ).toBeNull();
+  });
+
+  it('does not outrank a whisper the text states', () => {
+    expect(
+      decideVocalEffort({ acoustic: wideBaseline, lift: far, sourceText: 'Go. (whispered)' }).tag,
+    ).toBe('whisper');
   });
 });
 
