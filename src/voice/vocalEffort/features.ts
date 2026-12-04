@@ -11,7 +11,7 @@
  * Both are only meaningful against the same speaker's ordinary speech, so the
  * numbers here are raw; `baseline.ts` turns them into z-scores per speaker.
  *
- * The clip is measured by the voice-fx service (`POST /v1/analyze`, see
+ * The clip is measured by the voice-fx service (`POST /v1/measure-take`, see
  * github.com/thesydoruk/voice-fx): Praat's pitch tracker and the brightness of the voiced
  * frames, with more spectral measures beside them that no rule reads yet.
  * Nothing is measured in this process. The trackers written here before read a

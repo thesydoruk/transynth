@@ -168,8 +168,8 @@ services:
   # take. No job declares it as demand (a voice job calls it only for speakers that have an
   # effect, the analysis waits for it itself), so `keep: true` holds it up, as with
   # bethesda-tools. `compose.dir` is a clone of that repository; `release` deploys its tag.
-  # A fit (`POST /v1/fit`, not called by Transynth yet) takes a quarter of the cores and
-  # about 5 GB for five minutes.
+  # Matching an effect to original takes (`POST /v1/match-effect`, not called by Transynth
+  # yet) takes a quarter of the cores and about 5 GB for five minutes.
   - name: voice-fx
     kinds: [voice-fx]
     host: pipeline
@@ -177,7 +177,7 @@ services:
     compose:
       dir: /root/Source/voice-fx
       services: [server]
-    release: v0.5.0
+    release: v0.6.0
     url: http://192.168.50.161:8098
     maxParallel: 8
     priority: 1

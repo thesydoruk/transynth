@@ -93,7 +93,7 @@ const requireEffortAnalyzer = async (): Promise<void> => {
   const analyzer = await takeAnalyzerName();
   if (analyzer !== EFFORT_ANALYZER) {
     throw new Error(
-      `voice-fx measures takes with ${analyzer ?? 'nothing (it has no /v1/analyze)'}, ` +
+      `voice-fx measures takes with ${analyzer ?? 'nothing (it has no /v1/measure-take)'}, ` +
         `the effort rules expect ${EFFORT_ANALYZER}: update the voice-fx service`,
     );
   }

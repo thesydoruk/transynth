@@ -39,7 +39,7 @@ describe('requestTakeAnalysis', () => {
       durationSec: 2.415,
       measures: { f0_median_hz: 187.4, brightness_db: -6.5, voiced_ratio: 0.71, alpha_db: null },
     });
-    expect(seen).toEqual(['POST /v1/analyze multipart/form-data']);
+    expect(seen).toEqual(['POST /v1/measure-take multipart/form-data']);
   });
 
   it('answers a take with nothing to measure with no measures', async () => {

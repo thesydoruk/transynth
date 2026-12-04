@@ -4,8 +4,8 @@
  * - `voice-design`: `POST /v1/design` makes a voice sample from a description,
  *   `POST /v1/embed` measures a voice (speaker embedding, median pitch);
  * - `vc` (seed-vc): `POST /v1/convert` puts a recorded line into another voice;
- * - `voice-fx`: `POST /v1/effect` puts an effect (a chain of steps) over a finished take,
- *   `POST /v1/analyze` measures a take (pitch, brightness, voicing).
+ * - `voice-fx`: `POST /v1/apply-effect` puts an effect (a chain of steps) over a finished take,
+ *   `POST /v1/measure-take` measures a take (pitch, brightness, voicing).
  *
  * All are stateless and go through the service pools, so the fleet may start
  * and stop them: a call inside a job waits for its service to be healthy first.
@@ -113,7 +113,7 @@ export const applyVoiceFx = async (input: {
     form.append('audio', new Blob([new Uint8Array(input.audio)]), 'take.wav');
     form.append('chain', JSON.stringify(input.chain));
     form.append('format', 'wav');
-    const response = await fetch(`${host}/v1/effect`, {
+    const response = await fetch(`${host}/v1/apply-effect`, {
       method: 'POST',
       body: form,
       signal: input.signal,
@@ -141,7 +141,7 @@ export const requestTakeAnalysis = async (
 ): Promise<TakeAnalysis> => {
   const form = new FormData();
   form.append('audio', new Blob([new Uint8Array(audio)]), 'take.wav');
-  const response = await fetch(`${host}/v1/analyze`, { method: 'POST', body: form, signal });
+  const response = await fetch(`${host}/v1/measure-take`, { method: 'POST', body: form, signal });
   if (!response.ok) throw await failure('take analysis', host, response);
   const body = (await response.json()) as Record<string, unknown>;
   if (typeof body.analyzer !== 'string' || !body.analyzer) {
