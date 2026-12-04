@@ -177,7 +177,7 @@ services:
     compose:
       dir: /root/Source/voice-fx
       services: [server]
-    release: v0.4.0
+    release: v0.5.0
     url: http://192.168.50.161:8098
     maxParallel: 8
     priority: 1

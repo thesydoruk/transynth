@@ -109,7 +109,7 @@ export const VOICE_EFFECTS = {
       { type: 'compress', threshold_db: -20, ratio: 3 },
       { type: 'drive', amount: 1.3 },
       { type: 'echo', delay_ms: 90, feedback: 0.25, mix: 0.15 },
-      { type: 'reverb', room_size: 0.6, damping: 0.4, mix: 0.22 },
+      { type: 'reverb', seconds: 1.6, damping: 0.4, mix: 0.22 },
     ],
   },
   /** A voice inside a closed helmet. */
@@ -117,7 +117,7 @@ export const VOICE_EFFECTS = {
     chain: [
       { type: 'band', low_hz: 180, high_hz: 4500 },
       { type: 'comb', delay_ms: 1.6, feedback: 0.45, mix: 0.35 },
-      { type: 'reverb', room_size: 0.1, damping: 0.7, mix: 0.18 },
+      { type: 'reverb', seconds: 0.25, damping: 0.7, mix: 0.18, predelay_ms: 2 },
       { type: 'drive', amount: 1.2 },
     ],
   },
@@ -126,7 +126,7 @@ export const VOICE_EFFECTS = {
     chain: [
       { type: 'double', cents: 10, delay_ms: 22, level_db: -5 },
       { type: 'whisper', level_db: -16 },
-      { type: 'reverb', room_size: 0.8, damping: 0.3, mix: 0.3 },
+      { type: 'reverb', seconds: 2.5, damping: 0.3, mix: 0.3, predelay_ms: 20 },
       { type: 'shelf', kind: 'high', freq: 6000, gain_db: 2 },
     ],
   },
@@ -136,7 +136,7 @@ export const VOICE_EFFECTS = {
       { type: 'double', cents: 18, delay_ms: 30, level_db: -4 },
       { type: 'whisper', level_db: -10 },
       { type: 'echo', delay_ms: 220, feedback: 0.35, mix: 0.2 },
-      { type: 'reverb', room_size: 0.9, damping: 0.2, mix: 0.38 },
+      { type: 'reverb', seconds: 3.5, damping: 0.2, mix: 0.38, predelay_ms: 30 },
       { type: 'band', low_hz: 140 },
     ],
   },
@@ -147,7 +147,7 @@ export const VOICE_EFFECTS = {
       { type: 'whisper', level_db: -12 },
       { type: 'double', cents: 25, delay_ms: 12, level_db: -8 },
       { type: 'drive', amount: 1.4 },
-      { type: 'reverb', room_size: 0.4, damping: 0.5, mix: 0.15 },
+      { type: 'reverb', seconds: 0.9, damping: 0.5, mix: 0.15 },
     ],
   },
   /** A deep inner voice from far down: Disco's Ancient Reptilian Brain. */
@@ -155,7 +155,7 @@ export const VOICE_EFFECTS = {
     chain: [
       { type: 'voice', formant: 0.85, pitch: 0.8, sub_db: -16 },
       { type: 'shelf', kind: 'low', freq: 150, gain_db: 4 },
-      { type: 'reverb', room_size: 0.85, damping: 0.6, mix: 0.3 },
+      { type: 'reverb', seconds: 2.8, damping: 0.6, mix: 0.3 },
     ],
   },
   /** Mostly breath: Disco's Limbic System, a hissing voice. */
@@ -163,7 +163,7 @@ export const VOICE_EFFECTS = {
     chain: [
       { type: 'whisper', level_db: 6, dry: 0.15 },
       { type: 'drive', amount: 1.3 },
-      { type: 'reverb', room_size: 0.5, damping: 0.5, mix: 0.2 },
+      { type: 'reverb', seconds: 1.2, damping: 0.5, mix: 0.2 },
     ],
   },
 } as const satisfies Record<string, Preset>;
@@ -180,7 +180,7 @@ export const voiceEffectChain = (effect: VoiceEffectId): readonly VoiceEffectSte
   VOICE_EFFECTS[effect].chain;
 
 /** Bumped when the service changes what the same chain sounds like. */
-const EFFECT_PROCESSING = 'voice-fx-chain-2';
+const EFFECT_PROCESSING = 'voice-fx-chain-1';
 
 /**
  * What a take's version stamp says about its effect: the effect and a hash of
