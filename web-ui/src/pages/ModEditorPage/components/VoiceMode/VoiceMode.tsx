@@ -1,9 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { VoiceLinePreview } from '../../../../api';
 import type { StatusFilterValue } from '../../statusFilter';
-import type { CommitAdvance } from '../DialogsMode/components/DialogLineRow/DialogLineRow';
-import type { VoiceLineHandlers } from './components/VoiceLinesView/VoiceLinesView';
 import { VoiceNavigator } from './components/VoiceNavigator';
 import { VoiceLinesView } from './components/VoiceLinesView';
 import { useSpeakerDesignedVoice } from './components/DesignedVoicePanel';
@@ -15,13 +13,16 @@ import {
   voiceLineCounts,
 } from './filterVoiceLines';
 import { useVoiceActions } from './hooks/useVoiceActions';
+import { useSpeakerStepping } from './hooks/useSpeakerStepping';
 import { useVoiceData } from './hooks/useVoiceData';
 import { useVoiceEffortChoice } from './hooks/useVoiceEffortChoice';
 import { useVoiceKeyboard } from './hooks/useVoiceKeyboard';
 import { useVoiceLineCursor } from './hooks/useVoiceLineCursor';
 import { useVoiceLineSave } from './hooks/useVoiceLineSave';
+import { voiceLineHandlers } from './hooks/voiceLineHandlers';
 import { useVoiceLineView } from './hooks/useVoiceLineView';
 import { useVoiceNavigatorWidth } from './hooks/useVoiceNavigatorWidth';
+import { voiceStageViews } from './voiceStageViews';
 import { useVoicePlayback } from './hooks/useVoicePlayback';
 import { useSpeakerVoiceGenerate } from './hooks/useSpeakerVoiceGenerate';
 import { useVoiceLiveEvents } from './hooks/useVoiceLiveEvents';
@@ -115,6 +116,14 @@ export const VoiceMode = ({
     targetLang,
     playback,
   });
+  const stageViews = voiceStageViews({
+    modId,
+    speakerKey: data.activeKey,
+    srcLang,
+    targetLang,
+    designedVoice,
+    playback,
+  });
   const live = useVoiceLiveEvents({ modId, srcLang, targetLang });
   const actions = useVoiceActions({
     modId,
@@ -136,30 +145,7 @@ export const VoiceMode = ({
     targetLang,
   });
 
-  const commitLine = (line: VoiceLinePreview, text: string, advance: CommitAdvance) => {
-    void save.saveLine(line, text);
-    if (advance === 'next') cursor.step(1, true);
-    else if (advance === 'nextTodo') cursor.goToNextTodo(true);
-    else cursor.closeEditor();
-  };
-
-  const lineHandlers: VoiceLineHandlers = {
-    focusedId: cursor.focusedId,
-    editingId: cursor.editingId,
-    pendingIds: save.pendingIds,
-    onFocus: (line) => {
-      if (line.stringId != null) cursor.focus(line.stringId);
-    },
-    onEdit: (line) => {
-      if (line.stringId != null) cursor.edit(line.stringId);
-    },
-    onCancel: cursor.closeEditor,
-    onCommit: commitLine,
-    onClear: (line) => {
-      void save.clearLine(line);
-      cursor.closeEditor();
-    },
-  };
+  const lineHandlers = voiceLineHandlers(cursor, save);
 
   useVoiceKeyboard({
     stepLine: (delta) => cursor.step(delta),
@@ -179,27 +165,7 @@ export const VoiceMode = ({
     disabled: activeTab === 'media',
   });
 
-  useEffect(() => {
-    if (data.visibleSpeakers.length === 0) return;
-    if (
-      !state.speakerKey ||
-      !data.visibleSpeakers.some((speaker) => speaker.key === state.speakerKey)
-    ) {
-      state.setSpeakerKey(data.visibleSpeakers[0]!.key);
-    }
-  }, [state.speakerKey, state.setSpeakerKey, data.visibleSpeakers]);
-
-  const stepSpeaker = (delta: number) => {
-    if (data.visibleSpeakers.length === 0) return;
-    const current = data.visibleSpeakers.findIndex((speaker) => speaker.key === data.activeKey);
-    const next =
-      current < 0
-        ? delta > 0
-          ? 0
-          : data.visibleSpeakers.length - 1
-        : Math.min(Math.max(current + delta, 0), data.visibleSpeakers.length - 1);
-    state.setSpeakerKey(data.visibleSpeakers[next]!.key);
-  };
+  const stepSpeaker = useSpeakerStepping(state, data);
 
   const { panelError, emptyMessage } = useVoiceMessages(data, [
     playback.playError,
@@ -303,7 +269,7 @@ export const VoiceMode = ({
           synthesizingLines={live.synthesizingLines}
           flashedLines={live.flashedLines}
           designedVoice={designedVoice.hasVoice}
-          voicePanel={designedVoice.panel}
+          {...stageViews}
         />
 
         <VoiceResynthDialog

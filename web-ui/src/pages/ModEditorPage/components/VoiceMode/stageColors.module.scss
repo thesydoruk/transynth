@@ -1,0 +1,35 @@
+// One color per stage of a take, shared by the line's play buttons and the
+// stage buttons under the focused line.
+.stage {
+  --stage-color: var(--text-muted);
+  border-color: color-mix(in srgb, var(--stage-color) 55%, var(--border)) !important;
+
+  > span:first-child {
+    color: var(--stage-color);
+  }
+}
+
+.stage[data-stage='original'] {
+  --stage-color: #9aa0a6;
+}
+.stage[data-stage='main'] {
+  --stage-color: #3b82f6;
+}
+.stage[data-stage='speaker'] {
+  --stage-color: #7dd3fc;
+}
+.stage[data-stage='convert'] {
+  --stage-color: #ec4899;
+}
+.stage[data-stage='background'] {
+  --stage-color: #f59e0b;
+}
+.stage[data-stage='fish'] {
+  --stage-color: #22c55e;
+}
+.stage[data-stage='effect'] {
+  --stage-color: #a855f7;
+}
+.stage[data-stage='final'] {
+  --stage-color: #14b8a6;
+}

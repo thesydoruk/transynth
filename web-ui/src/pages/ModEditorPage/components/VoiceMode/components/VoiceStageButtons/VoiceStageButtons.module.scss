@@ -1,0 +1,52 @@
+.stages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: var(--text);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+}
+
+.playing {
+  color: var(--text);
+}
+
+.glyph {
+  font-size: 8px;
+  line-height: 1;
+}
+
+.flag {
+  padding: 1px 6px;
+  font-size: 10px;
+  color: var(--warning, #f59e0b);
+  border: 1px dashed currentColor;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.muted {
+  font-size: 10.5px;
+  color: var(--text-faint);
+}

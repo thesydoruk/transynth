@@ -73,6 +73,8 @@ export interface VoiceLinesViewProps {
   voicePanel?: ReactNode;
   /** The speaker has a designed voice: each line offers its converted clip. */
   designedVoice?: boolean;
+  /** The stage buttons of the focused line. */
+  renderStages?: (line: VoiceLinePreview) => ReactNode;
 }
 
 /** Right column: header filters and the stream of voice lines. */
@@ -115,6 +117,7 @@ export const VoiceLinesView = ({
   flashedLines,
   voicePanel,
   designedVoice = false,
+  renderStages,
 }: VoiceLinesViewProps) => {
   const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -196,6 +199,7 @@ export const VoiceLinesView = ({
                       regenerateLine.variant === line.variant
                     }
                     designedVoice={designedVoice}
+                    stages={renderStages?.(line)}
                     effort={
                       effort && {
                         active: effort.active,

@@ -6,6 +6,7 @@ export {
   voiceRegeneratePreviewUrl,
   designedVoiceClipUrl,
   designedVoiceSampleUrl,
+  voiceStageAudioUrl,
 } from './voiceUrls';
 export type { VoiceRegenerateParams, VoiceRegeneratePreview } from './types/pexVoice';
 
@@ -36,6 +37,7 @@ import { voiceEffortAnalysisEndpoints } from './endpoints/voiceEffortAnalysis';
 import { voiceEffortEndpoints } from './endpoints/voiceEffort';
 import { voiceTakesEndpoints } from './endpoints/voiceTakes';
 import { designedVoicesEndpoints } from './endpoints/designedVoices';
+import { voiceStemsEndpoints } from './endpoints/voiceStems';
 import { modAiJobsEndpoints } from './endpoints/modAiJobs';
 import { exportsEndpoints } from './endpoints/exports';
 import { vortexEndpoints } from './endpoints/vortex';
@@ -71,6 +73,7 @@ export const api = {
   voiceEffort: voiceEffortEndpoints,
   voiceTakes: voiceTakesEndpoints,
   designedVoices: designedVoicesEndpoints,
+  voiceStems: voiceStemsEndpoints,
   modAiJobs: modAiJobsEndpoints,
   exports: exportsEndpoints,
   vortex: vortexEndpoints,

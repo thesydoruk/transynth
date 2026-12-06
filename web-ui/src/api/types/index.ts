@@ -24,3 +24,4 @@ export * from './services';
 export * from './fleet';
 export * from './voiceEffortAnalysis';
 export * from './designedVoices';
+export * from './voiceStems';

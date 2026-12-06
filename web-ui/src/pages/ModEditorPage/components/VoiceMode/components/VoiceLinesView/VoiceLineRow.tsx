@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { VoiceEffortChoice, VoiceLinePreview } from '../../../../../../api';
 import { StatusBadge } from '../../../../../../components/StatusBadge';
@@ -6,9 +6,16 @@ import type { CommitAdvance } from '../../../DialogsMode/components/DialogLineRo
 import { playTrackKey, type PlayKind } from '../../voiceLineKeys';
 import { VoiceSimilarityScore } from '../../../VoiceSimilarityScore';
 import { VoiceEffortBadge } from './VoiceEffortBadge';
+import colors from '../../stageColors.module.scss';
 import styles from './VoiceLineRow.module.scss';
 
 export type { CommitAdvance };
+
+const STAGE_COLOR: Record<PlayKind, string> = {
+  source: 'original',
+  designed: 'convert',
+  translation: 'final',
+};
 
 export interface VoiceLineRowProps {
   line: VoiceLinePreview;
@@ -24,6 +31,8 @@ export interface VoiceLineRowProps {
   regenerateOpen: boolean;
   /** The speaker has a designed voice, so the line may have a clip in it. */
   designedVoice?: boolean;
+  /** Every stage of the take, shown under the focused line. */
+  stages?: ReactNode;
   /** Vocal-effort tagging: unset for a game that never tags lines. */
   effort?: {
     active: boolean;
@@ -56,6 +65,7 @@ export const VoiceLineRow = ({
   flashed = false,
   regenerateOpen,
   designedVoice = false,
+  stages,
   effort,
   onFocus,
   onEdit,
@@ -128,7 +138,8 @@ export const VoiceLineRow = ({
     return (
       <button
         type="button"
-        className={`${styles.voiceButton} ${playing ? styles.voicePlaying : ''}`}
+        data-stage={STAGE_COLOR[kind]}
+        className={`${styles.voiceButton} ${colors.stage} ${playing ? styles.voicePlaying : ''}`}
         onClick={() => void onPlay(line, kind)}
         disabled={loading}
         title={playing ? t('dialogs.stopPlayback') : title}
@@ -261,6 +272,7 @@ export const VoiceLineRow = ({
         </div>
       </div>
 
+      {focused && stages}
       <p className={styles.source}>{line.source ?? '—'}</p>
 
       {editable && editing ? (

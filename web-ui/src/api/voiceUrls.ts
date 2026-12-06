@@ -1,6 +1,6 @@
 import { BASE } from './client';
 
-const appendQuery = (url: string, params: Record<string, string | undefined>): string => {
+export const appendQuery = (url: string, params: Record<string, string | undefined>): string => {
   const search = new URLSearchParams();
   for (const [name, value] of Object.entries(params)) {
     const trimmed = value?.trim();
@@ -61,3 +61,24 @@ export const voiceRegeneratePreviewUrl = (
   appendQuery(`${BASE}/api/mods/${modId}/voice/regenerate/${sessionId}/${previewId}.wav`, {
     t: String(Date.now()),
   });
+
+/**
+ * One stage of a take as FLAC: the separated original (`main`, `speaker` with its
+ * id, `background`) or a step of the dub; `version` busts the cache after a remix.
+ */
+export const voiceStageAudioUrl = (
+  modId: number,
+  line: { lineKey: string; variant: number; speakerKey?: string; originPlugin?: string | null },
+  stage: string,
+  opts: { targetLang?: string; speaker?: string; version?: number } = {},
+): string =>
+  appendQuery(
+    `${BASE}/api/mods/${modId}/voice/stage-audio/${line.lineKey}/${line.variant}/${stage}`,
+    {
+      speakerKey: line.speakerKey,
+      originPlugin: line.originPlugin ?? undefined,
+      targetLang: opts.targetLang,
+      speaker: opts.speaker,
+      v: opts.version != null ? String(opts.version) : undefined,
+    },
+  );

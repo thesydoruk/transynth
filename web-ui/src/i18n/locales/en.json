@@ -813,7 +813,46 @@
       "regenerateOff": "Effort tags are off for this game in Settings → Voice, so attempts are made without a tag.",
       "attemptTag": "tag: {{tag}}"
     },
-    "hotkeyHint": "↑↓ in search — switch speakers · ↑↓ line · Enter edit · Ctrl+Enter save and continue · Ctrl+Shift+Enter save and jump to untranslated · N next untranslated · P play · Esc cancel"
+    "hotkeyHint": "↑↓ in search — switch speakers · ↑↓ line · Enter edit · Ctrl+Enter save and continue · Ctrl+Shift+Enter save and jump to untranslated · N next untranslated · P play · Esc cancel",
+    "stages": {
+      "main": "Voice 1 ★",
+      "other": "Voice {{n}}",
+      "speech": "Speech",
+      "background": "Bed",
+      "fish": "Fish",
+      "effect": "Effect",
+      "mainTitle": "The line's speaker, separated from the original",
+      "speakerTitle": "Another voice in the original",
+      "backgroundTitle": "The original without voices: effects and music",
+      "fishTitle": "The dub as Fish made it, before the effect and the mix",
+      "effectTitle": "The dub after the speaker's effect, before the mix",
+      "playError": "This stage has no audio yet",
+      "notSeparated": "Not separated",
+      "mainUncertain": "Speaker uncertain",
+      "otherSpeaks": "Another voice speaks",
+      "noSpeaker": "No speech",
+      "gain": "gain ×{{gain}}"
+    },
+    "separate": {
+      "title": "Separation",
+      "speaker": "Separate speaker",
+      "mod": "Separate mod",
+      "speakerTitle": "Split this speaker's original takes into voices and the bed",
+      "modTitle": "Split every original take of the mod into voices and the bed",
+      "thenLabel": "After the separation",
+      "then": {
+        "none": "Nothing after",
+        "generate": "Then synthesize",
+        "convert": "Then convert",
+        "convert-generate": "Then convert and synthesize"
+      },
+      "waiting": "Separation queued…",
+      "running": "Separating {{done}} / {{total}}",
+      "failed": "Separation failed: {{error}}",
+      "cancelled": "Separation stopped",
+      "done": "Separated {{separated}} (already {{already}}), failed {{failed}}; speaker uncertain {{uncertain}}, another voice {{other}}",
+      "stop": "Stop"
+    }
   },
   "ctx": {
     "clear": "Clear translation",

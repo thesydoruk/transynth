@@ -2,6 +2,7 @@
  * Separation of original takes, and every stage of a take, for the browser.
  *
  *   POST /api/mods/:id/voice/separate              start `voice-separate` for the mod
+ *   GET  /api/mods/:id/voice/separate              the running one, if any
  *   POST /api/mods/:id/voice/separate/stop         stop it
  *   GET  /api/voice-separate-jobs/:jobId           its progress
  *   GET  /api/mods/:id/voice/stages/:lineKey/:variant
@@ -128,6 +129,13 @@ export const registerVoiceStemRoutes = async (app: FastifyInstance, db: Tx): Pro
       { speakerKey: speakerKey ?? null, result: null },
     );
     return reply.send({ jobId });
+  });
+
+  app.get<{ Params: { id: string } }>('/api/mods/:id/voice/separate', async (req, reply) => {
+    const modId = parseRouteId(req.params.id);
+    if (modId === null) return reply.code(400).send({ error: 'Invalid mod id' });
+    const running = (await listRunningJobSnapshotsForMod(['voice-separate'], modId))[0];
+    return reply.send({ jobId: running?.jobId ?? null });
   });
 
   app.post<{ Params: { id: string } }>('/api/mods/:id/voice/separate/stop', async (req, reply) => {
