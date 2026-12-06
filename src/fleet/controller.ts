@@ -10,6 +10,11 @@
  * A start is `starting` until the probe passes or `startTimeoutSec` elapses (then
  * `failed`, retried after another timeout); a stop is `stopping` until the container
  * is down. Idle time is counted per service from the moment its kinds left demand.
+ *
+ * A swap should not wait on the clock: services are looked at in parallel, a tick
+ * that stopped something looks again and starts what the freed GPU was wanted for at
+ * once, and while a service is starting or stopping the loop ticks fast
+ * (`settling`, `FAST_POLL_MS`) instead of every `pollSec`.
  */
 import type { HealthProbeResult } from '../services/pool';
 import type { ServiceEndpoint, ServiceKind } from '../services/kinds';
@@ -47,6 +52,9 @@ type Tracked = ServiceState & {
 
 const MAX_ACTION_HISTORY = 50;
 
+/** Tick interval while a service is starting or stopping. */
+export const FAST_POLL_MS = 2_000;
+
 export class FleetController {
   private readonly tracked = new Map<string, Tracked>();
   private readonly actions: FleetActionRecord[] = [];
@@ -78,21 +86,41 @@ export class FleetController {
   }
 
   async tick(): Promise<FleetSnapshot> {
-    const nowMs = this.now();
+    let nowMs = this.now();
     const demand = await readDemand(this.deps.readCounts, this.deps.readWants);
     const overrides = await this.deps.readOverrides(this.inventory.services.map((s) => s.name));
     await this.observe(demand, overrides, nowMs);
-    const actions = planFleet({
+    const actions = this.plan(demand, nowMs);
+    await this.execute(actions, nowMs);
+    // A stop returns once the container is down: look again and start what the
+    // freed VRAM was wanted for now, not a poll later.
+    if (
+      actions.some((a) => a.type === 'stop' && this.tracked.get(a.service)?.status === 'stopping')
+    ) {
+      nowMs = this.now();
+      await this.observe(demand, overrides, nowMs);
+      await this.execute(this.plan(demand, nowMs), nowMs);
+    }
+    await this.syncEndpoints();
+    const snapshot = await this.snapshot(demand, nowMs);
+    await this.deps.publish(snapshot);
+    return snapshot;
+  }
+
+  /** A service is starting or stopping: the loop should tick fast. */
+  get settling(): boolean {
+    return [...this.tracked.values()].some(
+      (t) => t.status === 'starting' || t.status === 'stopping',
+    );
+  }
+
+  private plan(demand: Demand, nowMs: number): FleetAction[] {
+    return planFleet({
       inventory: this.inventory,
       states: [...this.tracked.values()],
       demand,
       nowMs,
     });
-    await this.execute(actions, nowMs);
-    await this.syncEndpoints();
-    const snapshot = await this.snapshot(demand, nowMs);
-    await this.deps.publish(snapshot);
-    return snapshot;
   }
 
   private async observe(
@@ -100,98 +128,105 @@ export class FleetController {
     overrides: Record<string, FleetOverride>,
     nowMs: number,
   ): Promise<void> {
-    for (const service of this.inventory.services) {
-      const t = this.tracked.get(service.name)!;
-      const host = fleetHost(this.inventory, service.host);
-      t.manual = overrides[service.name] ?? null;
+    // Every service on its own: one host's slow ssh does not hold up the others.
+    await Promise.all(
+      this.inventory.services.map((service) => this.observeOne(service, demand, overrides, nowMs)),
+    );
+  }
 
-      let container: FleetServiceView['container'] = 'unknown';
-      try {
-        container = await this.driver.containerState(host, service);
-        t.lastError = null;
-      } catch (err) {
-        t.lastError = err instanceof Error ? err.message : String(err);
-        this.deps.log.warn('fleet: container state failed', {
-          service: service.name,
-          error: t.lastError,
-        });
-      }
-      t.container = container;
+  private async observeOne(
+    service: FleetInventory['services'][number],
+    demand: Demand,
+    overrides: Record<string, FleetOverride>,
+    nowMs: number,
+  ): Promise<void> {
+    const t = this.tracked.get(service.name)!;
+    const host = fleetHost(this.inventory, service.host);
+    t.manual = overrides[service.name] ?? null;
 
-      if (container === 'running') {
-        const result = await this.deps.probe(
-          {
-            kind: service.kinds[0]!,
-            host: service.url,
-            maxParallel: service.maxParallel,
-            apiKey: service.apiKey,
-            managed: true,
-          },
-          this.deps.probeTimeoutMs ?? 5_000,
-        );
-        t.healthy = result.ok;
-        if (t.status === 'starting') {
-          if (result.ok) {
-            t.status = 'running';
-            this.deps.log.info('fleet: service healthy', { service: service.name });
-          } else if (
-            t.startedAtMs != null &&
-            nowMs - t.startedAtMs > service.startTimeoutSec * 1000
-          ) {
-            t.status = 'failed';
-            t.failedAtMs = nowMs;
-            t.lastError = `not healthy ${service.startTimeoutSec}s after start: ${result.error}`;
-            this.deps.log.warn('fleet: service failed to come up', {
-              service: service.name,
-              error: t.lastError,
-            });
-          }
-        } else if (t.status === 'failed') {
-          if (result.ok) {
-            t.status = 'running';
-          } else if (
-            t.failedAtMs != null &&
-            nowMs - t.failedAtMs > service.startTimeoutSec * 1000
-          ) {
-            // Up but unhealthy past the cooldown: eligible for another attempt
-            // (`up --no-recreate` is a no-op, but the start window reopens).
-            t.status = 'stopped';
-          }
-        } else if (t.status !== 'stopping') {
+    let container: FleetServiceView['container'] = 'unknown';
+    try {
+      container = await this.driver.containerState(host, service);
+      t.lastError = null;
+    } catch (err) {
+      t.lastError = err instanceof Error ? err.message : String(err);
+      this.deps.log.warn('fleet: container state failed', {
+        service: service.name,
+        error: t.lastError,
+      });
+    }
+    t.container = container;
+
+    if (container === 'running') {
+      const result = await this.deps.probe(
+        {
+          kind: service.kinds[0]!,
+          host: service.url,
+          maxParallel: service.maxParallel,
+          apiKey: service.apiKey,
+          managed: true,
+        },
+        this.deps.probeTimeoutMs ?? 5_000,
+      );
+      t.healthy = result.ok;
+      if (t.status === 'starting') {
+        if (result.ok) {
           t.status = 'running';
+          this.deps.log.info('fleet: service healthy', { service: service.name });
+        } else if (
+          t.startedAtMs != null &&
+          nowMs - t.startedAtMs > service.startTimeoutSec * 1000
+        ) {
+          t.status = 'failed';
+          t.failedAtMs = nowMs;
+          t.lastError = `not healthy ${service.startTimeoutSec}s after start: ${result.error}`;
+          this.deps.log.warn('fleet: service failed to come up', {
+            service: service.name,
+            error: t.lastError,
+          });
         }
-      } else if (container === 'stopped' || container === 'missing') {
-        t.healthy = false;
-        if (t.status === 'starting') {
-          if (t.startedAtMs != null && nowMs - t.startedAtMs > service.startTimeoutSec * 1000) {
-            t.status = 'failed';
-            t.failedAtMs = nowMs;
-            t.lastError = `container not running ${service.startTimeoutSec}s after start`;
-          }
-        } else if (t.status === 'failed') {
-          if (t.failedAtMs != null && nowMs - t.failedAtMs > service.startTimeoutSec * 1000) {
-            t.status = container; // cooldown over: eligible again
-          }
-        } else {
-          t.status = container;
+      } else if (t.status === 'failed') {
+        if (result.ok) {
+          t.status = 'running';
+        } else if (t.failedAtMs != null && nowMs - t.failedAtMs > service.startTimeoutSec * 1000) {
+          // Up but unhealthy past the cooldown: eligible for another attempt
+          // (`up --no-recreate` is a no-op, but the start window reopens).
+          t.status = 'stopped';
         }
+      } else if (t.status !== 'stopping') {
+        t.status = 'running';
       }
-
-      const wanted =
-        t.manual === 'start' ||
-        service.kinds.some((kind) => {
-          const d = demand[kind];
-          return d != null && (d.waiting > 0 || d.active > 0);
-        });
-      t.idleSinceMs = wanted ? null : (t.idleSinceMs ?? nowMs);
-
-      // A pinned release is deployed here, never under a job (`release.ts`).
-      const outcome = await this.releases.keep(host, service, { container, busy: wanted }, nowMs);
-      if (outcome === 'restarted') {
-        t.status = 'starting';
-        t.startedAtMs = nowMs;
-        t.healthy = false;
+    } else if (container === 'stopped' || container === 'missing') {
+      t.healthy = false;
+      if (t.status === 'starting') {
+        if (t.startedAtMs != null && nowMs - t.startedAtMs > service.startTimeoutSec * 1000) {
+          t.status = 'failed';
+          t.failedAtMs = nowMs;
+          t.lastError = `container not running ${service.startTimeoutSec}s after start`;
+        }
+      } else if (t.status === 'failed') {
+        if (t.failedAtMs != null && nowMs - t.failedAtMs > service.startTimeoutSec * 1000) {
+          t.status = container; // cooldown over: eligible again
+        }
+      } else {
+        t.status = container;
       }
+    }
+
+    const wanted =
+      t.manual === 'start' ||
+      service.kinds.some((kind) => {
+        const d = demand[kind];
+        return d != null && (d.waiting > 0 || d.active > 0);
+      });
+    t.idleSinceMs = wanted ? null : (t.idleSinceMs ?? nowMs);
+
+    // A pinned release is deployed here, never under a job (`release.ts`).
+    const outcome = await this.releases.keep(host, service, { container, busy: wanted }, nowMs);
+    if (outcome === 'restarted') {
+      t.status = 'starting';
+      t.startedAtMs = nowMs;
+      t.healthy = false;
     }
   }
 

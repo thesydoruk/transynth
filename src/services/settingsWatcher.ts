@@ -6,7 +6,7 @@
  *
  * The first read only records what is there (boot synced it); later reads apply the
  * settings when any of the watched keys changed. `SERVICES_SETTINGS_POLL_SEC` (default
- * 30) sets the interval; 0 disables the watcher.
+ * 5) sets the interval; 0 disables the watcher.
  */
 import type { ProjectSettings } from '../web/services/projectSettings';
 
@@ -27,7 +27,8 @@ export type SettingsWatcherDeps = {
 export const settingsPollMs = (env: NodeJS.ProcessEnv = process.env): number => {
   const raw = Number.parseInt(env.SERVICES_SETTINGS_POLL_SEC ?? '', 10);
   if (Number.isFinite(raw) && raw >= 0) return raw * 1000;
-  return 30_000;
+  // Short: a job waiting for a service the fleet just brought up waits on this read.
+  return 5_000;
 };
 
 const fingerprint = (settings: ProjectSettings): string =>

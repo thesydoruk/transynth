@@ -251,7 +251,7 @@ unset). Services that are up and
 healthy are written into `services.endpoints` as `managed` rows. Managed rows add to
 whatever the kind already has (hand-written rows, the legacy vLLM list, env), so a server
 configured by hand keeps serving next to the ones the controller runs. Web and worker re-read those settings every
-`SERVICES_SETTINGS_POLL_SEC` (30 s) so the rows take effect without a restart. `GET /api/fleet` returns the last snapshot (services,
+`SERVICES_SETTINGS_POLL_SEC` (5 s) so the rows take effect without a restart. `GET /api/fleet` returns the last snapshot (services,
 GPUs with committed and measured VRAM, demand, the action log); `POST
 /api/fleet/services/<name>/start|stop` holds a service up or down for an hour, `DELETE
 /api/fleet/services/<name>/override` hands it back to the scheduler. Nothing is installed

@@ -88,8 +88,8 @@ describe('startServiceSettingsWatcher', () => {
   });
 
   it('reads the interval from the environment and treats 0 as off', () => {
-    expect(settingsPollMs({})).toBe(30_000);
-    expect(settingsPollMs({ SERVICES_SETTINGS_POLL_SEC: '5' })).toBe(5_000);
+    expect(settingsPollMs({})).toBe(5_000);
+    expect(settingsPollMs({ SERVICES_SETTINGS_POLL_SEC: '30' })).toBe(30_000);
     expect(settingsPollMs({ SERVICES_SETTINGS_POLL_SEC: '0' })).toBe(0);
     expect(startServiceSettingsWatcher({} as never, 0)).toBeInstanceOf(Function);
   });

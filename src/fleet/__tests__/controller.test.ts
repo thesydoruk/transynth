@@ -135,7 +135,7 @@ describe('FleetController', () => {
     expect(snap.services.find((s) => s.name === 'fish')?.status).toBe('starting');
   });
 
-  it('frees the card for a higher-priority kind once the resident has idled, then drops its managed row', async () => {
+  it('frees the card for a higher-priority kind once the resident has idled, and starts it in the same tick', async () => {
     const f = build();
     f.counts.set('transynth-voice', { waiting: 1, active: 0 });
     f.healthy.add('http://fish:8080');
@@ -148,12 +148,12 @@ describe('FleetController', () => {
     await f.controller.tick(); // gemma (12000) does not fit beside fish (9000) on 20000
     expect(f.driver.calls).toEqual(['up fish']); // fish just went idle: nothing yet
     f.advance(31_000);
-    await f.controller.tick();
-    expect(f.driver.calls).toEqual(['up fish', 'stop fish']);
-    expect(f.endpoints().some((e) => e.kind === 'tts')).toBe(false);
     const snap = await f.controller.tick();
+    // The stop returns with fish down, so gemma goes up in the same tick, not a poll later.
     expect(f.driver.calls).toEqual(['up fish', 'stop fish', 'up gemma']);
+    expect(f.endpoints().some((e) => e.kind === 'tts')).toBe(false);
     expect(snap.services.find((s) => s.name === 'gemma')?.status).toBe('starting');
+    expect(f.controller.settling).toBe(true);
   });
 
   it('operator stop takes a service down and keeps it down while demand persists', async () => {

@@ -14,7 +14,7 @@
 import { CONFIG } from '../src/config';
 import { closeDb, openDb } from '../src/db';
 import { publishFleetSnapshot, readFleetOverrides } from '../src/fleet/channel';
-import { FleetController } from '../src/fleet/controller';
+import { FAST_POLL_MS, FleetController } from '../src/fleet/controller';
 import { bullQueueCounts } from '../src/fleet/demand';
 import { ShellHostDriver } from '../src/fleet/driver';
 import { loadFleetInventory } from '../src/fleet/inventory';
@@ -75,7 +75,12 @@ try {
     } catch (err) {
       log.warn('fleet: tick failed', { error: err instanceof Error ? err.message : String(err) });
     }
-    await sleep(inventory.pollSec * 1000);
+    // Fast while a service is starting or stopping, so a swap is not paced by `pollSec`.
+    await sleep(
+      controller.settling
+        ? Math.min(FAST_POLL_MS, inventory.pollSec * 1000)
+        : inventory.pollSec * 1000,
+    );
   }
 } catch (err) {
   log.error('fleet: fatal', { error: err instanceof Error ? err.message : String(err) });

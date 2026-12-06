@@ -9,7 +9,9 @@
 # A service is one or more compose services on one host, pinned to one GPU. `vramMb` is
 # what it holds once up (for vLLM that is whatever --gpu-memory-utilization asks for, not
 # a measurement). `priority` decides who leaves when the card is contended: lower goes
-# first, and only after `idleUnloadSec` without demand. `url` is how transynth reaches
+# first, and only after `idleUnloadSec` without demand. Nothing is ever stopped for being
+# idle alone, only to make room for a service jobs are waiting on, so the limit only has
+# to bridge the gap between two jobs of one queue: seconds, not minutes (2026-12-06). `url` is how transynth reaches
 # the service; while it is up and healthy the controller writes it into
 # Settings → Services as a managed row.
 #
@@ -52,7 +54,7 @@ services:
     maxParallel: 4
     vramMb: 29400
     priority: 10
-    idleUnloadSec: 300
+    idleUnloadSec: 60
     startTimeoutSec: 600
 
   # Fish Speech is an engine (`vllm`, --gpu-memory-utilization 0.72) plus a gateway
@@ -69,7 +71,7 @@ services:
     maxParallel: 12 # the server allows 24 (FISH_SPEECH_MAX_CONCURRENT_REQUESTS); vLLM batches them
     vramMb: 28000
     priority: 5
-    idleUnloadSec: 300
+    idleUnloadSec: 30
     startTimeoutSec: 900
 
   # seed-vc (services/seed-vc) converts a recorded line into a designed voice. Measured
@@ -87,7 +89,7 @@ services:
     maxParallel: 8
     vramMb: 6000
     priority: 4
-    idleUnloadSec: 120
+    idleUnloadSec: 20
     startTimeoutSec: 600
 
   # voice-design (services/voice-design): Qwen3-TTS VoiceDesign makes a voice from a
@@ -104,7 +106,7 @@ services:
     maxParallel: 16
     vramMb: 12000
     priority: 3
-    idleUnloadSec: 120
+    idleUnloadSec: 20
     startTimeoutSec: 600
 
   # audio-intel ≥ 2.2 with SEPARATE_ENABLED=1 serves both asr and separate.
@@ -120,7 +122,7 @@ services:
     # Measured 2026-10-22: 7.7 GB resident (two large-v3 copies), 12.1 GB peak while separating.
     vramMb: 12500
     priority: 7
-    idleUnloadSec: 600
+    idleUnloadSec: 120
     startTimeoutSec: 600
 
   # bethesda-tools (FaceFX LIP, xWMA under Wine) is CPU-only: no `gpu`, no VRAM, so it
