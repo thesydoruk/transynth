@@ -17,10 +17,25 @@ export type DesignedVoiceAssignment = {
   actorSimilarity: number | null;
   /** Effect put over every finished take of the speaker (one of `effects`); null for none. */
   effect: string | null;
+  /** The chain voice-fx matched to the speaker's originals; the effect while `effect` is `matched`. */
+  matchedEffect: DesignedVoiceMatchedEffect | null;
   assignedAt: string;
 };
 
-export type DesignedVoiceJobKind = 'voice-design' | 'voice-convert';
+export type DesignedVoiceMatchedEffect = {
+  chain: Array<{ type: string } & Record<string, number | string>>;
+  /** The voice whose converted lines it was matched with. */
+  designId: number;
+  /** Style distance of the new voice to the originals without and with the chain (0 = same). */
+  distanceBefore: number;
+  distanceAfter: number;
+  matchedAt: string;
+};
+
+/** How the search is held: free, a human voice on a radio (no robotic blocks), a robot (monotone). */
+export type DesignedVoiceMatchKind = 'auto' | 'human' | 'robot';
+
+export type DesignedVoiceJobKind = 'voice-design' | 'voice-convert' | 'voice-match-effect';
 
 export type DesignedVoiceRunningJob = {
   jobId: number;
@@ -71,4 +86,6 @@ export type DesignedVoiceJobStatus = {
   result?: Partial<DesignedVoiceConvertResult> | null;
   /** Conversion with synthesis after it: the `voice-generate` job it queued. */
   generateJobId?: number;
+  /** Effect match: what the service is doing (`queued`, `pitch`, `target`, `search`). */
+  stage?: string | null;
 };

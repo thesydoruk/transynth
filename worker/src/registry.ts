@@ -16,6 +16,7 @@ import { voiceGenerateHandler } from './jobs/voice/handler';
 import { voiceEffortHandler } from './jobs/voiceEffort/handler';
 import { voiceConvertHandler } from './jobs/voiceConvert/handler';
 import { voiceDesignHandler } from './jobs/voiceDesign/handler';
+import { voiceMatchEffectHandler } from './jobs/voiceMatchEffect/handler';
 import { langpackExportHandler } from './jobs/langpackExport/handler';
 import { vortexSyncHandler } from './jobs/vortexSync/handler';
 import { videoSeparateHandler } from './jobs/videoSeparate/handler';
@@ -34,6 +35,7 @@ const handlers: Record<JobKind, JobHandler> = {
   'voice-effort': voiceEffortHandler,
   'voice-convert': voiceConvertHandler,
   'voice-design': voiceDesignHandler,
+  'voice-match-effect': voiceMatchEffectHandler,
   'batch-translate': batchTranslateHandler,
   'apply-imported': applyImportedHandler,
   'mod-import': modImportHandler,

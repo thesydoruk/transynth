@@ -49,6 +49,9 @@ export const JOB_KIND_SPECS: Record<JobKind, JobKindSpec> = {
   // queue shared with `voice-generate` would want both at once and get neither.
   'voice-convert': { queue: 'vc', needs: ['vc'] },
   'voice-design': { queue: 'design', needs: ['voice-design'] },
+  // Sends takes to voice-fx and follows its fit for minutes: the service does the work on
+  // its own processor and keeps its own queue, the job only waits (like `voice-effort`).
+  'voice-match-effect': { queue: 'cpu', needs: [] },
   'tm-apply': { queue: 'cpu', needs: [] },
   'apply-imported': { queue: 'cpu', needs: [] },
   'mod-import': { queue: 'cpu', needs: [] },

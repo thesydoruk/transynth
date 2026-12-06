@@ -1,11 +1,16 @@
 import { describe, expect, it } from '@jest/globals';
-import { designedVoiceStamp, type ActiveDesignedVoices } from '../activeDesignedVoices';
-import type { AssignedVoiceDesign, VoiceDesign } from '../designStore';
+import {
+  designedVoiceStamp,
+  speakerEffectChain,
+  type ActiveDesignedVoices,
+} from '../activeDesignedVoices';
+import type { AssignedVoiceDesign, MatchedEffect, VoiceDesign } from '../designStore';
 import {
   isVoiceEffectId,
   VOICE_EFFECT_IDS,
   voiceEffectChain,
   voiceEffectStamp,
+  type VoiceEffectStep,
 } from '../voiceEffect';
 
 const VC_VERSION = 'a'.repeat(40);
@@ -19,6 +24,7 @@ const assigned = (
   actorSimilarity: null,
   actorPitchSt: null,
   effect,
+  matchedEffect: null,
   assignedAt: new Date(0),
 });
 
@@ -76,5 +82,24 @@ describe('voice effect', () => {
     );
     expect(designedVoiceStamp(active, 'MaleBoston')).toBe('designed:none');
     expect(designedVoiceStamp(null, 'NPCMStrong')).toBeNull();
+  });
+
+  it('stamps a matched chain by its own steps, so matching again stales the takes', () => {
+    const matched = (chain: VoiceEffectStep[]): AssignedVoiceDesign => ({
+      ...assigned('robotmrhandy', 'matched'),
+      matchedEffect: { chain } as MatchedEffect,
+    });
+    const first = [{ type: 'band', low_hz: 1470, high_hz: 10360 }];
+    const second = [{ type: 'band', low_hz: 1500, high_hz: 10360 }];
+    const plain = `designed:14:${VC_VERSION.slice(0, 16)}`;
+    const stamp = (chain: VoiceEffectStep[]) =>
+      designedVoiceStamp(voices(matched(chain)), 'RobotMrHandy');
+    expect(stamp(first)).toMatch(new RegExp(`^${plain}:matched-[0-9a-f]{8}$`));
+    expect(stamp(first)).not.toBe(stamp(second));
+    expect(speakerEffectChain(matched(first))).toEqual(first);
+    // `matched` without a chain is no effect at all.
+    expect(designedVoiceStamp(voices(assigned('robotmrhandy', 'matched')), 'RobotMrHandy')).toBe(
+      plain,
+    );
   });
 });

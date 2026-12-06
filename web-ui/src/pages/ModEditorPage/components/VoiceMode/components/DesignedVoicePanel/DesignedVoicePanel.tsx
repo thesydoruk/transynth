@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { designedVoiceSampleUrl, type DesignedVoiceJobStatus } from '../../../../../../api';
+import { MatchEffectRow } from './MatchEffectRow';
 import { NewVoiceForm } from './NewVoiceForm';
 import { useDesignedVoiceActions, type SupportedDesignedVoices } from './useDesignedVoices';
 import styles from './DesignedVoicePanel.module.scss';
@@ -132,11 +133,13 @@ export const DesignedVoicePanel = ({
             onChange={(event) => actions.setEffect.mutate(event.target.value || null)}
           >
             <option value="">{t('voice.designed.effectNone')}</option>
-            {state.effects.map((effect) => (
-              <option key={effect} value={effect}>
-                {t(`voice.designed.effects.${effect}`, { defaultValue: effect })}
-              </option>
-            ))}
+            {state.effects
+              .filter((effect) => effect !== 'matched' || assignment.matchedEffect)
+              .map((effect) => (
+                <option key={effect} value={effect}>
+                  {t(`voice.designed.effects.${effect}`, { defaultValue: effect })}
+                </option>
+              ))}
           </select>
         )}
         <span className={styles.spacer} />
@@ -237,6 +240,15 @@ export const DesignedVoicePanel = ({
           </button>
         )}
       </div>
+
+      {voice && (
+        <MatchEffectRow
+          modId={modId}
+          speakerKey={speakerKey}
+          state={state}
+          targetLang={targetLang}
+        />
+      )}
 
       {!state.switchedOn && <p className={styles.note}>{t('voice.designed.switchedOff')}</p>}
       {actions.error && (

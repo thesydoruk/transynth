@@ -52,6 +52,13 @@ export const designedVoicesEndpoints = {
       body: JSON.stringify({ speakerKey, effect }),
     }),
 
+  /** Have voice-fx match the speaker's effect to the originals (job); it becomes the effect. */
+  matchEffect: (
+    modId: number,
+    input: { speakerKey: string; blocks?: string[]; pitchRange?: number },
+    targetLang = getTgtLang(),
+  ) => post<{ jobId: number }>(`${base(modId)}/match-effect`, { ...input, targetLang }),
+
   remove: (modId: number, designId: number) =>
     req<{ ok: true }>(`${base(modId)}/${designId}`, { method: 'DELETE' }),
 

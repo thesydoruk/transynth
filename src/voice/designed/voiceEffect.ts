@@ -179,6 +179,21 @@ export const isVoiceEffectId = (value: unknown): value is VoiceEffectId =>
 export const voiceEffectChain = (effect: VoiceEffectId): readonly VoiceEffectStep[] =>
   VOICE_EFFECTS[effect].chain;
 
+/**
+ * The effect voice-fx matched to the speaker's own original takes
+ * (`/v1/match-effect`): a chain of its own per speaker, kept with the
+ * speaker's assignment, instead of one of the presets above.
+ */
+export const MATCHED_EFFECT = 'matched';
+
+/** What a speaker's effect may be: a preset, or the chain matched to the speaker. */
+export type SpeakerEffect = VoiceEffectId | typeof MATCHED_EFFECT;
+
+export const SPEAKER_EFFECT_IDS: readonly SpeakerEffect[] = [...VOICE_EFFECT_IDS, MATCHED_EFFECT];
+
+export const isSpeakerEffect = (value: unknown): value is SpeakerEffect =>
+  value === MATCHED_EFFECT || isVoiceEffectId(value);
+
 /** Bumped when the service changes what the same chain sounds like. */
 const EFFECT_PROCESSING = 'voice-fx-chain-1';
 
@@ -189,4 +204,11 @@ const EFFECT_PROCESSING = 'voice-fx-chain-1';
  * @example voiceEffectStamp('creature') // 'creature-<8 hex>'
  */
 export const voiceEffectStamp = (effect: VoiceEffectId): string =>
-  `${effect}-${sha1Hex(JSON.stringify([EFFECT_PROCESSING, voiceEffectChain(effect)])).slice(0, 8)}`;
+  effectChainStamp(effect, voiceEffectChain(effect));
+
+/**
+ * The same for any named chain: a matched one is stamped `matched-<hash>`, so
+ * matching the speaker again stales the takes made with the chain before.
+ */
+export const effectChainStamp = (name: string, chain: readonly VoiceEffectStep[]): string =>
+  `${name}-${sha1Hex(JSON.stringify([EFFECT_PROCESSING, chain])).slice(0, 8)}`;

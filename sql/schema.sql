@@ -1039,6 +1039,12 @@ CREATE INDEX IF NOT EXISTS idx_voice_design_assignments_design
 -- speaker, not to the voice: another voice given to the speaker keeps it.
 ALTER TABLE voice_design_assignments ADD COLUMN IF NOT EXISTS effect TEXT;
 
+-- The chain voice-fx matched to the speaker's own original takes
+-- (`/v1/match-effect`: chain, distances, model, fitter, options, sources); it is
+-- the effect while `effect` is 'matched'. Kept when the speaker gets another
+-- voice: the originals it was matched to stay the same.
+ALTER TABLE voice_design_assignments ADD COLUMN IF NOT EXISTS matched_effect JSONB;
+
 -- An original line converted into a designed voice (the performance stays, the
 -- timbre changes): the TTS reference of that line. Content-addressed like the
 -- reference voice store, by the original file's SHA-1, the voice and the

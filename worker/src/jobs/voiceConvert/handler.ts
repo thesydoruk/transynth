@@ -27,6 +27,8 @@ export type VoiceConvertJobParams = {
 export const voiceConvertHandler: JobHandler = async (db, ctx) => {
   const params = ctx.data.params as VoiceConvertJobParams;
   const modId = ctx.data.modId!;
+  // The periodic snapshot writes only what the handler merged: keep the speaker in it.
+  ctx.mergeSnapshot({ speakerKey: params.speakerKey ?? null });
   const result = await runTrackedJob(ctx, (onEvent) =>
     runVoiceConvertJob(
       db,

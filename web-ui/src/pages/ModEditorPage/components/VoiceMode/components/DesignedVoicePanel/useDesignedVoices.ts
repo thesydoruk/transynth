@@ -10,7 +10,7 @@ import {
 
 export type SupportedDesignedVoices = Extract<DesignedVoicesState, { supported: true }>;
 
-const designedVoicesKey = (modId: number) => ['designedVoices', modId] as const;
+export const designedVoicesKey = (modId: number) => ['designedVoices', modId] as const;
 
 const STATE_POLL_MS = 2000;
 const JOB_POLL_MS = 1500;
@@ -30,7 +30,7 @@ export const useDesignedVoicesState = (modId: number): SupportedDesignedVoices |
 };
 
 /** Follow one job to its end, then reload the voices it may have changed. */
-const useDesignedVoiceJob = (
+export const useDesignedVoiceJob = (
   modId: number,
   jobId: number | null,
 ): DesignedVoiceJobStatus | null => {

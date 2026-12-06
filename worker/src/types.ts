@@ -31,6 +31,7 @@ export const JOB_KINDS = [
   'voice-effort',
   'voice-convert',
   'voice-design',
+  'voice-match-effect',
   'batch-translate',
   'apply-imported',
   'mod-import',

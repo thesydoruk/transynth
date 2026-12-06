@@ -7,6 +7,7 @@
  *   POST   /api/mods/:id/designed-voices/upload             a person's own recording as a voice
  *   PUT    /api/mods/:id/designed-voices/assignment         give a speaker a voice, or none
  *   PUT    /api/mods/:id/designed-voices/effect             a speaker's effect, or none
+ *   POST   /api/mods/:id/designed-voices/match-effect       match a speaker's effect to the originals (job)
  *   DELETE /api/mods/:id/designed-voices/:designId
  *   GET    /api/mods/:id/designed-voices/:designId/audio    the sample
  *   POST   /api/mods/:id/designed-voices/convert            convert the mod's lines (job)
@@ -36,7 +37,7 @@ import {
   type VoiceDesign,
 } from '../../../voice/designed/designStore';
 import { storeUploadedVoice } from '../../../voice/designed/uploadVoice';
-import { isVoiceEffectId, VOICE_EFFECT_IDS } from '../../../voice/designed/voiceEffect';
+import { isSpeakerEffect, SPEAKER_EFFECT_IDS } from '../../../voice/designed/voiceEffect';
 import { isVoiceFormidKey } from '../../../voice/voiceFormidKey';
 import { normalizeVoiceOrigin } from '../../../voice/voiceOrigin';
 import {
@@ -48,7 +49,7 @@ import { startBackgroundJob } from '../../../../worker/src/api/startBackgroundJo
 import { loadModVoiceMeta, resolveVoiceEntry } from '../../voice/preview/previewWav';
 import { parseRouteId } from '../parseRouteId';
 
-const JOB_KINDS = ['voice-design', 'voice-convert'] as const;
+const JOB_KINDS = ['voice-design', 'voice-convert', 'voice-match-effect'] as const;
 
 /** A voice as the browser needs it: no embedding, no path. */
 const designView = (design: VoiceDesign) => ({
@@ -94,7 +95,7 @@ export const registerDesignedVoiceRoutes = async (app: FastifyInstance, db: Tx) 
       supported: true,
       switchedOn: await designedVoicesSwitchedOn(db, mod.game),
       designs: (await listVoiceDesigns(db, mod.game)).map(designView),
-      effects: VOICE_EFFECT_IDS,
+      effects: SPEAKER_EFFECT_IDS,
       assignments: Object.fromEntries(
         [...voices.bySpeaker.values()].map((a) => [
           a.speakerKey,
@@ -102,6 +103,15 @@ export const registerDesignedVoiceRoutes = async (app: FastifyInstance, db: Tx) 
             designId: a.design.id,
             actorSimilarity: a.actorSimilarity,
             effect: a.effect,
+            matchedEffect: a.matchedEffect
+              ? {
+                  chain: a.matchedEffect.chain,
+                  designId: a.matchedEffect.designId,
+                  distanceBefore: a.matchedEffect.distanceBefore,
+                  distanceAfter: a.matchedEffect.distanceAfter,
+                  matchedAt: a.matchedEffect.matchedAt,
+                }
+              : null,
             assignedAt: a.assignedAt,
           },
         ]),
@@ -204,15 +214,75 @@ export const registerDesignedVoiceRoutes = async (app: FastifyInstance, db: Tx) 
     const speakerKey = req.body?.speakerKey?.trim();
     if (!speakerKey) return reply.code(400).send({ error: 'speakerKey is required' });
     const effect = req.body?.effect ?? null;
-    if (effect !== null && !isVoiceEffectId(effect)) {
+    if (effect !== null && !isSpeakerEffect(effect)) {
       return reply
         .code(400)
-        .send({ error: `Unknown effect; known: ${VOICE_EFFECT_IDS.join(', ')}` });
+        .send({ error: `Unknown effect; known: ${SPEAKER_EFFECT_IDS.join(', ')}` });
     }
     if (!(await setVoiceDesignEffect(db, mod.game, speakerKey, effect))) {
-      return reply.code(404).send({ error: 'The speaker has no designed voice' });
+      return reply.code(404).send({
+        error:
+          effect === 'matched'
+            ? 'The speaker has no designed voice or no matched effect yet'
+            : 'The speaker has no designed voice',
+      });
     }
     return reply.send({ ok: true });
+  });
+
+  app.post<{
+    Params: { id: string };
+    Body: {
+      speakerKey?: string;
+      targetLang?: string;
+      blocks?: string[];
+      pitchRange?: number | null;
+      switchOn?: boolean;
+    };
+  }>('/api/mods/:id/designed-voices/match-effect', async (req, reply) => {
+    const mod = await loadMod(db, req.params.id);
+    if ('error' in mod) return reply.code(mod.status).send({ error: mod.error });
+    const speakerKey = req.body?.speakerKey?.trim();
+    if (!speakerKey) return reply.code(400).send({ error: 'speakerKey is required' });
+    const voices = await loadDesignedVoices(db, mod.game);
+    if (!designedVoiceOf(voices, speakerKey)) {
+      return reply.code(404).send({ error: 'The speaker has no designed voice' });
+    }
+    const key = speakerKey.toLowerCase();
+    const running = (await listRunningJobSnapshotsForMod(['voice-match-effect'], mod.id)).find(
+      (job) => String((job.data as { speakerKey?: string }).speakerKey ?? '').toLowerCase() === key,
+    );
+    if (running) {
+      return reply.code(409).send({ error: `Already matching (job #${running.jobId})` });
+    }
+    const blocks = Array.isArray(req.body?.blocks)
+      ? req.body.blocks.map((block) => String(block).trim()).filter(Boolean)
+      : undefined;
+    const pitchRange = req.body?.pitchRange;
+    if (
+      pitchRange != null &&
+      !(Number.isFinite(pitchRange) && pitchRange >= 0 && pitchRange <= 1)
+    ) {
+      return reply.code(400).send({ error: 'pitchRange is 0–1' });
+    }
+    const jobId = await startBackgroundJob(
+      {
+        kind: 'voice-match-effect',
+        modId: mod.id,
+        params: {
+          game: mod.game,
+          targetLang: req.body?.targetLang?.trim() || CONFIG.defaultTgtLang,
+          speakerKey,
+          options: {
+            ...(blocks?.length ? { blocks } : {}),
+            ...(pitchRange != null ? { pitchRange } : {}),
+          },
+          switchOn: req.body?.switchOn !== false,
+        },
+      },
+      { speakerKey, stage: null, result: null },
+    );
+    return reply.send({ jobId });
   });
 
   const designOfMod = async (params: { id: string; designId: string }) => {

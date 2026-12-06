@@ -19,7 +19,13 @@ import {
   type AssignedVoiceDesign,
 } from './designStore';
 import { applyVoiceFx } from './serviceClients';
-import { voiceEffectChain, voiceEffectStamp } from './voiceEffect';
+import {
+  effectChainStamp,
+  MATCHED_EFFECT,
+  voiceEffectChain,
+  voiceEffectStamp,
+  type VoiceEffectStep,
+} from './voiceEffect';
 
 export type ActiveDesignedVoices = {
   /** Reference game key the voices belong to. */
@@ -70,6 +76,27 @@ export const designedVoiceOf = (
 ): AssignedVoiceDesign | null => voices.bySpeaker.get(designSpeakerKey(speakerKey ?? '')) ?? null;
 
 /**
+ * The chain put over the speaker's takes: the preset's, or the one matched to
+ * the speaker's originals; null for a plain voice.
+ */
+export const speakerEffectChain = (
+  assigned: AssignedVoiceDesign | null | undefined,
+): readonly VoiceEffectStep[] | null => {
+  const effect = assigned?.effect;
+  if (!effect) return null;
+  if (effect !== MATCHED_EFFECT) return voiceEffectChain(effect);
+  return assigned.matchedEffect?.chain ?? null;
+};
+
+const speakerEffectStamp = (assigned: AssignedVoiceDesign): string | null => {
+  const effect = assigned.effect;
+  if (!effect) return null;
+  if (effect !== MATCHED_EFFECT) return voiceEffectStamp(effect);
+  const chain = speakerEffectChain(assigned);
+  return chain ? effectChainStamp(MATCHED_EFFECT, chain) : null;
+};
+
+/**
  * What a take's version stamp says about its voice: nothing (null) for a game
  * on original voices, else the speaker's design, the conversion and the effect
  * put over the take, if any. A speaker without a voice gets a stamp no take can
@@ -77,6 +104,7 @@ export const designedVoiceOf = (
  *
  * @example designedVoiceStamp(voices, 'MaleBoston') // 'designed:12:3f9a0c5d2b7e8a41'
  * @example designedVoiceStamp(voices, 'NPCMStrong') // 'designed:14:3f9a0c5d2b7e8a41:creature-b80bd581'
+ * @example designedVoiceStamp(voices, 'RobotMrHandy') // 'designed:15:3f9a0c5d2b7e8a41:matched-0c1d2e3f'
  */
 export const designedVoiceStamp = (
   voices: ActiveDesignedVoices | null,
@@ -86,7 +114,8 @@ export const designedVoiceStamp = (
   const assigned = designedVoiceOf(voices, speakerKey);
   if (!assigned) return 'designed:none';
   const voice = `designed:${assigned.design.id}:${voices.vcVersion.slice(0, 16)}`;
-  return assigned.effect ? `${voice}:${voiceEffectStamp(assigned.effect)}` : voice;
+  const effect = speakerEffectStamp(assigned);
+  return effect ? `${voice}:${effect}` : voice;
 };
 
 /**
@@ -100,9 +129,10 @@ export const applyDesignedVoiceEffect = async (
   speakerKey: string | null | undefined,
   signal?: AbortSignal,
 ): Promise<Buffer> => {
-  const effect = voices ? designedVoiceOf(voices, speakerKey)?.effect : null;
-  if (!effect) return wav;
-  return applyVoiceFx({ audio: wav, chain: voiceEffectChain(effect), signal });
+  const chain = voices ? speakerEffectChain(designedVoiceOf(voices, speakerKey)) : null;
+  // An empty matched chain: the originals needed no effect.
+  if (!chain || chain.length === 0) return wav;
+  return applyVoiceFx({ audio: wav, chain, signal });
 };
 
 /** The game uses designed voices and this speaker has none yet: nothing to clone from. */

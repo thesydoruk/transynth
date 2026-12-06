@@ -62,6 +62,8 @@ export const voiceDesignHandler: JobHandler = async (db, ctx) => {
       error: null,
       result: null,
     };
+    // The periodic snapshot writes only what the handler merged: keep the speaker in it.
+    ctx.mergeSnapshot({ speakerKey: params.speakerKey });
     try {
       const made = await designSpeakerVoice(db, {
         modId,

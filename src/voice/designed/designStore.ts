@@ -15,7 +15,7 @@ import { referenceGameKey } from '../../games/referenceKey';
 import { convertedClipsDir, voiceDesignAudioPath } from '../../modStorage';
 import { sha1Hex } from '../../utils/hash';
 import { writeBufferAtomic } from './atomicWrite';
-import { isVoiceEffectId, type VoiceEffectId } from './voiceEffect';
+import { isSpeakerEffect, type SpeakerEffect, type VoiceEffectStep } from './voiceEffect';
 
 export type VoiceDesignOrigin = 'designed' | 'uploaded';
 
@@ -63,9 +63,38 @@ export type AssignedVoiceDesign = {
   actorSimilarity: number | null;
   actorPitchSt: number | null;
   /** Put over every finished take of the speaker; null for a plain voice. */
-  effect: VoiceEffectId | null;
+  effect: SpeakerEffect | null;
+  /** The chain voice-fx matched to the speaker's originals, whether or not it is the effect. */
+  matchedEffect: MatchedEffect | null;
   assignedAt: Date;
 };
+
+/** An effect chain matched by voice-fx to a speaker's original takes (`/v1/match-effect`). */
+export type MatchedEffect = {
+  chain: VoiceEffectStep[];
+  /** The voice whose converted clips stood in for the new voice in the fit. */
+  designId: number;
+  /** AFx-Rep style distance of the new voice to the originals without and with the chain. */
+  distanceBefore: number;
+  distanceAfter: number;
+  /** Effect blocks the fit kept, with their strength 0–1. */
+  blocks: Record<string, number>;
+  /** What produced the chain (`afx-rep-…`, `cma-sparse-1`). */
+  model: string;
+  fitter: string;
+  /** The options the fit ran with, as the service reports them. */
+  options: Record<string, unknown>;
+  /** Original files (SHA-1) the fit was given. */
+  sources: string[];
+  seconds: number;
+  matchedAt: string;
+};
+
+const isMatchedEffect = (value: unknown): value is MatchedEffect =>
+  value != null &&
+  typeof value === 'object' &&
+  Array.isArray((value as MatchedEffect).chain) &&
+  (value as MatchedEffect).chain.every((step) => typeof step?.type === 'string');
 
 type DesignRow = {
   id: string;
@@ -244,18 +273,43 @@ export const unassignVoiceDesign = async (
 };
 
 /**
- * Switch a speaker's effect on (`creature`) or off (null). Only a speaker with
- * a voice has one; false when the speaker has none.
+ * Switch a speaker's effect on (`creature`, `matched`) or off (null). Only a
+ * speaker with a voice has one, and `matched` only once a chain was matched;
+ * false otherwise.
  */
 export const setVoiceDesignEffect = async (
   db: Tx,
   game: string | null | undefined,
   speakerKey: string,
-  effect: VoiceEffectId | null,
+  effect: SpeakerEffect | null,
 ): Promise<boolean> => {
   const result = await db.query(
-    `UPDATE voice_design_assignments SET effect = $3 WHERE game = $1 AND speaker_key = $2`,
+    `UPDATE voice_design_assignments SET effect = $3
+      WHERE game = $1 AND speaker_key = $2
+        AND ($3::text IS DISTINCT FROM 'matched' OR matched_effect IS NOT NULL)`,
     [referenceGameKey(game), designSpeakerKey(speakerKey), effect],
+  );
+  return (result.rowCount ?? 0) > 0;
+};
+
+/**
+ * Keep the chain matched to a speaker's originals; with `switchOn` it becomes
+ * the speaker's effect too. A chain matched before is replaced. False when the
+ * speaker has no voice (any more).
+ */
+export const saveMatchedEffect = async (
+  db: Tx,
+  game: string | null | undefined,
+  speakerKey: string,
+  matched: MatchedEffect,
+  switchOn: boolean,
+): Promise<boolean> => {
+  const result = await db.query(
+    `UPDATE voice_design_assignments
+        SET matched_effect = $3::jsonb,
+            effect = CASE WHEN $4::boolean THEN 'matched' ELSE effect END
+      WHERE game = $1 AND speaker_key = $2`,
+    [referenceGameKey(game), designSpeakerKey(speakerKey), JSON.stringify(matched), switchOn],
   );
   return (result.rowCount ?? 0) > 0;
 };
@@ -277,10 +331,12 @@ export const findAssignedVoiceDesigns = async (
       actor_similarity: number | null;
       actor_pitch_st: number | null;
       effect: string | null;
+      matched_effect: unknown;
       assigned_at: Date;
     }
   >(
-    `SELECT a.speaker_key, a.actor_similarity, a.actor_pitch_st, a.effect, a.assigned_at,
+    `SELECT a.speaker_key, a.actor_similarity, a.actor_pitch_st, a.effect, a.matched_effect,
+            a.assigned_at,
             ${DESIGN_COLUMNS}
        FROM voice_design_assignments a
        JOIN voice_designs d ON d.id = a.design_id
@@ -288,17 +344,25 @@ export const findAssignedVoiceDesigns = async (
     [referenceGameKey(game), keys],
   );
   return new Map(
-    rows.map((row) => [
-      row.speaker_key,
-      {
-        speakerKey: row.speaker_key,
-        design: fromRow(row),
-        actorSimilarity: row.actor_similarity == null ? null : Number(row.actor_similarity),
-        actorPitchSt: row.actor_pitch_st == null ? null : Number(row.actor_pitch_st),
-        // An effect this build does not know is no effect: its takes read stale, not wrong.
-        effect: isVoiceEffectId(row.effect) ? row.effect : null,
-        assignedAt: row.assigned_at,
-      },
-    ]),
+    rows.map((row) => {
+      const matchedEffect = isMatchedEffect(row.matched_effect) ? row.matched_effect : null;
+      return [
+        row.speaker_key,
+        {
+          speakerKey: row.speaker_key,
+          design: fromRow(row),
+          actorSimilarity: row.actor_similarity == null ? null : Number(row.actor_similarity),
+          actorPitchSt: row.actor_pitch_st == null ? null : Number(row.actor_pitch_st),
+          // An effect this build does not know is no effect: its takes read stale, not wrong.
+          // So is `matched` without a chain to run.
+          effect:
+            isSpeakerEffect(row.effect) && (row.effect !== 'matched' || matchedEffect)
+              ? row.effect
+              : null,
+          matchedEffect,
+          assignedAt: row.assigned_at,
+        },
+      ];
+    }),
   );
 };

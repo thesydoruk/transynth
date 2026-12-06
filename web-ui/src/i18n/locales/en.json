@@ -702,7 +702,8 @@
         "spectral": "Spectral",
         "crone": "Crone",
         "primal": "Primal",
-        "whisper": "Whisper"
+        "whisper": "Whisper",
+        "matched": "Matched to the original"
       },
       "playSample": "Play the sample of this voice",
       "sampleError": "Could not play the voice sample.",
@@ -735,7 +736,28 @@
       "switchedOff": "This game is still dubbed in the actors' voices. Turn on “Designed voices” for it in Settings → Voice to dub in these.",
       "playClip": "New voice",
       "playClipTitle": "Play the original take in the character's designed voice",
-      "clipMissing": "This line is not converted into the designed voice yet."
+      "clipMissing": "This line is not converted into the designed voice yet.",
+      "match": "Match effect to original",
+      "matchAgain": "Match again",
+      "matchTitle": "voice-fx finds the effect chain that makes this voice sound processed like the original takes (a robot, a radio, a helmet). Convert the speaker's lines first. Takes about 5 minutes; the chain becomes the speaker's effect.",
+      "matchKind": "What the speaker is",
+      "matchKinds": {
+        "auto": "any effect",
+        "human": "human on a radio / helmet",
+        "robot": "robot (monotone)"
+      },
+      "matchWaiting": "Matching: {{stage}}…",
+      "matching": "Matching: {{done}}/{{total}}",
+      "matchStages": {
+        "queued": "waiting in voice-fx's queue",
+        "pitch": "preparing",
+        "target": "measuring the originals",
+        "search": "searching"
+      },
+      "matchFailed": "Match failed: {{error}}",
+      "matched": "Matched: distance {{before}} → {{after}} · {{chain}}",
+      "matchedEmpty": "no effect needed",
+      "matchedOtherVoice": "(matched with another voice)"
     },
     "tabs": {
       "label": "Voice editor section",
