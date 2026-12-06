@@ -46,9 +46,10 @@ export const FUZ_TAKES: VoiceTakeFormat = {
 
   voiceKeyResolver: () => fuzVoiceKeyFromRelPath,
 
-  build: async ({ game, ttsWav, workDir, fileName, text, includePreviewWav }) => {
+  build: async ({ game, ttsWav, lipWav, workDir, fileName, text, includePreviewWav }) => {
     const built = await buildVoicedFuzFromTtsWav(game, ttsWav, workDir, fileName, text, {
       includePreviewWav,
+      lipWav,
     });
     return {
       data: built.fuzData,

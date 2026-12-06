@@ -52,8 +52,9 @@ describe('job kind specs', () => {
     expect(JOB_KIND_SPECS['llm-translate'].needs).toContain('llm');
     expect(JOB_KIND_SPECS['mod-import'].needs).toEqual([]);
     expect(kindsOnQueue('tts')).toEqual(['voice-generate', 'video-dub']);
-    expect(kindsOnQueue('separate')).toEqual(['video-separate']);
+    expect(kindsOnQueue('separate').sort()).toEqual(['video-separate', 'voice-separate']);
     expect(JOB_KIND_SPECS['video-separate'].needs).toEqual(['separate', 'asr']);
+    expect(JOB_KIND_SPECS['voice-separate'].needs).toEqual(['separate', 'asr']);
   });
 
   it('keeps the historical queue names and lists every queue once', () => {

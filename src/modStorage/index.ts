@@ -6,6 +6,13 @@ export {
   type ConvertedClipKey,
 } from './designedVoicePaths';
 export {
+  voiceStemFile,
+  voiceStemsDir,
+  voiceStemsRoot,
+  voiceStagesRoot,
+  voiceTakeStagesDir,
+} from './voiceStemPaths';
+export {
   ensureModStorageDir,
   modImportExtractDir,
   modImportLocalizeDir,

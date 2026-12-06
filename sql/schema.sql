@@ -1061,6 +1061,23 @@ CREATE TABLE IF NOT EXISTS voice_converted_clips (
   PRIMARY KEY (game, source_sha1, design_id, vc_version)
 );
 
+-- ── Separated original voice files ────────────────────────────────────────────
+-- One row per original file (by SHA-1) and separation version: the tracks and
+-- `stems.json` live in mod storage under `_voice_stems/`; the row carries the
+-- review flags so a mod's lines can be filtered without reading the manifests.
+CREATE TABLE IF NOT EXISTS voice_source_stems (
+  source_sha1    TEXT NOT NULL,
+  version        TEXT NOT NULL,
+  main_speaker   TEXT,
+  speaker_count  INTEGER NOT NULL DEFAULT 0,
+  duration_sec   DOUBLE PRECISION,
+  main_uncertain BOOLEAN NOT NULL DEFAULT FALSE,
+  other_speaks   BOOLEAN NOT NULL DEFAULT FALSE,
+  no_speaker     BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (source_sha1, version)
+);
+
 -- ── Narrator gender (BOOK/TERM/NOTE) ─────────────────────────────────────────
 ALTER TABLE records ADD COLUMN IF NOT EXISTS narrator_gender TEXT;
 ALTER TABLE records ADD COLUMN IF NOT EXISTS narrator_gender_source TEXT;

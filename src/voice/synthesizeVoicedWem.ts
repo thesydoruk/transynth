@@ -54,13 +54,22 @@ export const buildVoicedWemFromTtsWav = async (
   const sourceTake = readSourceTake(input.sourceTakePath);
 
   writeTempWav(rawWav, input.ttsWav);
-  await convertToMonoWav(rawWav, takeWav, codec.takeSampleRate(sourceTake));
+  const takeRate = codec.takeSampleRate(sourceTake);
+  await convertToMonoWav(rawWav, takeWav, takeRate);
+  // Lip animation from the voice alone when the take's audio is a mix.
+  let lipWav = takeWav;
+  if (input.lipWav) {
+    const rawLip = path.join(input.workDir, `${stem}.lip.raw.wav`);
+    lipWav = path.join(input.workDir, `${stem}.lip.wav`);
+    writeTempWav(rawLip, input.lipWav);
+    await convertToMonoWav(rawLip, lipWav, takeRate);
+  }
 
   const [wem] = await Promise.all([
     codec.encodeFromWav(takeWav, { sourceTake }),
     generateFfxanimFile(
       input.game,
-      takeWav,
+      lipWav,
       ffxanimPath,
       input.text,
       input.actor ?? DEFAULT_FACEFX_ACTOR,

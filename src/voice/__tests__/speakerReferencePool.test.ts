@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { VoiceFileEntry } from '../discoverVoiceFiles';
+import { seedWavVoiceStemsSync, useTempModStorage } from '../../testing/voiceStems';
 import {
   AUTO_SELECT_GOOD_ENOUGH_SCORE,
   computeHesitationPenalty,
@@ -157,6 +158,7 @@ describe('scoreReferenceWav integration', () => {
 });
 
 describe('resolveSpeakerReferenceForSpeaker', () => {
+  useTempModStorage({ beforeAll, afterAll });
   let tmpDir: string;
   let modId: number;
 
@@ -204,6 +206,7 @@ describe('resolveSpeakerReferenceForSpeaker', () => {
     const relPath = `Data/Sound/Voice/${origin ?? 'Mod.esp'}/${speaker}/${fileName}`;
     const absolutePath = path.join(packageDir, ...relPath.split('/'));
     writeTestWav(absolutePath, samples);
+    seedWavVoiceStemsSync(absolutePath);
     return {
       relPath,
       absolutePath,

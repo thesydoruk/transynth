@@ -15,6 +15,7 @@ import { tmApplyHandler } from './jobs/tmApply/handler';
 import { voiceGenerateHandler } from './jobs/voice/handler';
 import { voiceEffortHandler } from './jobs/voiceEffort/handler';
 import { voiceConvertHandler } from './jobs/voiceConvert/handler';
+import { voiceSeparateHandler } from './jobs/voiceSeparate/handler';
 import { voiceDesignHandler } from './jobs/voiceDesign/handler';
 import { voiceMatchEffectHandler } from './jobs/voiceMatchEffect/handler';
 import { langpackExportHandler } from './jobs/langpackExport/handler';
@@ -34,6 +35,7 @@ const handlers: Record<JobKind, JobHandler> = {
   'voice-generate': voiceGenerateHandler,
   'voice-effort': voiceEffortHandler,
   'voice-convert': voiceConvertHandler,
+  'voice-separate': voiceSeparateHandler,
   'voice-design': voiceDesignHandler,
   'voice-match-effect': voiceMatchEffectHandler,
   'batch-translate': batchTranslateHandler,

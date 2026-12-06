@@ -30,6 +30,7 @@ export const JOB_KINDS = [
   'voice-generate',
   'voice-effort',
   'voice-convert',
+  'voice-separate',
   'voice-design',
   'voice-match-effect',
   'batch-translate',

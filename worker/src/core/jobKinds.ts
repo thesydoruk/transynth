@@ -48,6 +48,9 @@ export const JOB_KIND_SPECS: Record<JobKind, JobKindSpec> = {
   // service the waiting job calls: neither fits on the card beside Fish Speech, and a
   // queue shared with `voice-generate` would want both at once and get neither.
   'voice-convert': { queue: 'vc', needs: ['vc'] },
+  // Original takes through audio-intel's batch lane (separation + transcription), one
+  // file per request: the clean voice every synthesis path clones from.
+  'voice-separate': { queue: 'separate', needs: ['separate', 'asr'] },
   'voice-design': { queue: 'design', needs: ['voice-design'] },
   // Sends takes to voice-fx and follows its fit for minutes: the service does the work on
   // its own processor and keeps its own queue, the job only waits (like `voice-effort`).

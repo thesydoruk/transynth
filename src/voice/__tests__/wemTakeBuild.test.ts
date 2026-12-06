@@ -73,10 +73,12 @@ const { describeWem, parseOpusWem, wemTakeCodec } = await import('../../formats/
 const { buildVoicedWemFromTtsWav } = await import('../synthesizeVoicedWem');
 const { wemFfxanimTakes } = await import('../takeFormat');
 const { processVoiceLocalizeEntry } = await import('../processVoiceLocalizeEntry');
-const { prepareReferenceAudio } = await import('../prepareReferenceAudio');
+const { decodeOriginalForSeparation } = await import('../stems/separateVoiceFile');
+const { seedVoiceStems, useTempModStorage } = await import('../../testing/voiceStems');
 const { _resetInfoVoiceResponseCacheForTests } = await import('../infoResponseNumbers');
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wem-take-build-'));
+useTempModStorage({ beforeAll, afterAll });
 const TTS_SECONDS = 1.4;
 const codec = wemTakeCodec('opus');
 
@@ -248,7 +250,7 @@ describe('one line of a mod-wide job, with .wem takes', () => {
       storedVersions,
     });
 
-  beforeAll(() => {
+  beforeAll(async () => {
     writePlugin(
       path.join(packageDir, 'Mod.esm'),
       [],
@@ -260,9 +262,11 @@ describe('one line of a mod-wide job, with .wem takes', () => {
     const voice = path.join(packageDir, 'Sound', 'Voice', 'Mod.esm', 'NPCFAndreja');
     touch(path.join(voice, '00ae4a02.wem'), sourceTake);
     touch(path.join(voice, '00ae4a03.wem'), wemWithFormatTag(0xffff));
-  });
+    // The Opus take is separated; the take in an unimplemented codec cannot be.
+    await seedVoiceStems({ absolutePath: path.join(voice, '00ae4a02.wem'), ext: 'wem' });
+  }, 60_000);
 
-  it('decodes the source take, and writes the dub and its animation under the same id', async () => {
+  it('clones the separated voice, and writes the dub and its animation under the same id', async () => {
     const entry = takes.discover(packageDir, 'Mod.esm').find((take) => take.lineKey === '000800')!;
     const result = await run(entry);
 
@@ -271,7 +275,7 @@ describe('one line of a mod-wide job, with .wem takes', () => {
       relPath: 'Sound/Voice/Mod.esm/NPCFAndreja/00ae4a02.wem',
       voiceSimilarity: 0.61,
     });
-    // The reference clip handed to TTS was the decoded Opus take.
+    // The reference clip handed to TTS was the take's separated voice.
     expect(ttsCalls).toHaveLength(1);
     expect(ttsCalls[0]!.text).toBe('Привіт, капітане.');
     expect(ffxanimCalls[0]!.actor).toBe('female');
@@ -279,7 +283,8 @@ describe('one line of a mod-wide job, with .wem takes', () => {
     const dub = path.join(localizeDir, 'Sound', 'Voice', 'Mod.esm', 'NPCFAndreja', '00ae4a02.wem');
     const animation = dub.replace(/\.wem$/, '.ffxanim');
     expect(describeWem(fs.readFileSync(dub)).codec).toBe('opus');
-    expect(fs.readFileSync(animation, 'utf8')).toBe('ffxanim:00ae4a02.wav');
+    // The lips follow the voice alone, not the mix.
+    expect(fs.readFileSync(animation, 'utf8')).toBe('ffxanim:00ae4a02.lip.wav');
     expect(parseOpusWem(fs.readFileSync(dub)).samples).toBe(Math.round(TTS_SECONDS * 48000));
 
     expect(recorded).toHaveLength(1);
@@ -319,15 +324,17 @@ describe('one line of a mod-wide job, with .wem takes', () => {
     expect(fs.existsSync(animation)).toBe(true);
   }, 120_000);
 
-  it('reports a source take in an unimplemented codec by its name and tag', async () => {
+  it('waits for a separation, and reports a take its codec cannot decode by name and tag', async () => {
     const entry = takes.discover(packageDir, 'Mod.esm').find((take) => take.lineKey === '000801')!;
     const result = await run(entry);
     expect(result.kind).toBe('warning');
     expect(result.kind === 'warning' && result.message).toMatch(
-      /Sound\/Voice\/Mod\.esm\/NPCFAndreja\/00ae4a03\.wem: Unsupported WEM codec: the take is Wwise Vorbis \(fmt tag 0xffff\)/,
+      /Sound\/Voice\/Mod\.esm\/NPCFAndreja\/00ae4a03\.wem: the original take is not separated yet/,
     );
     expect(ttsCalls).toHaveLength(0);
 
-    await expect(prepareReferenceAudio(entry, workDir('ref'))).rejects.toThrow(/Wwise Vorbis/);
+    await expect(decodeOriginalForSeparation(entry, workDir('ref'))).rejects.toThrow(
+      /Unsupported WEM codec: the take is Wwise Vorbis \(fmt tag 0xffff\)/,
+    );
   });
 });

@@ -22,6 +22,12 @@ import {
   type PrepareVoiceTtsTextResult,
 } from './prepareVoiceTtsText';
 import { FUZ_TAKES, type VoiceTakeFormat } from './takeFormat';
+import {
+  finishVoiceTake,
+  remixVoiceTake,
+  saveFinishedStages,
+  takeNeedsRemix,
+} from './stems/finishVoiceTake';
 import { takeOnDisk, writeVoiceTake, writeVoiceTakeIfChanged } from './takeSidecars';
 import type { TakeSpeakerSexResolver } from './takeSpeakerSex';
 import { recordVoiceTake, voiceTakeSource } from './referenceVoiceTakeHooks';
@@ -143,12 +149,27 @@ export const processVoiceLocalizeEntry = async (
       payloadVersion,
       fileExists: takeOnDisk(takeDest, takes.sidecarExtensions),
     });
-    if (!due) return { kind: 'skipped', relPath: prefix + takeRel };
-
     workDir = path.join(
       tempRoot,
       `${originPlugin ?? ''}_${speakerKey}_${entry.lineKey}_${entry.variant}`,
     );
+    const finish = {
+      takes,
+      game,
+      workDir,
+      entry,
+      text: prepared.text,
+      actor: options.speakerSexOf?.(speakerKey),
+    };
+    if (!due) {
+      // The voice is current; a newer placement or mix is made from its stored dry voice.
+      if (!takeNeedsRemix(modId, tgtLang, takeRel))
+        return { kind: 'skipped', relPath: prefix + takeRel };
+      ensureDir(workDir);
+      await remixVoiceTake({ ...finish, modId, tgtLang, takeRel, takeDest });
+      log.info(`Voice ${prefix}${takeRel} remixed`);
+      return { kind: 'written', relPath: prefix + takeRel, voiceSimilarity: null };
+    }
     ensureDir(workDir);
     const lineEnglishWav = await prepareReferenceAudio(entry, workDir);
     const picked = await pickVoiceTtsReference({
@@ -188,15 +209,15 @@ export const processVoiceLocalizeEntry = async (
       },
     );
 
-    const built = await takes.build({
-      game,
-      ttsWav: await applyDesignedVoiceEffect(tts.wav, options.designedVoices, speakerKey, signal),
-      workDir,
-      fileName: entry.fileName,
-      text: prepared.text,
-      sourceTakePath: entry.absolutePath,
-      actor: options.speakerSexOf?.(speakerKey),
+    const { designedVoices } = options;
+    const effected = await applyDesignedVoiceEffect(tts.wav, designedVoices, speakerKey, signal);
+    const finished = await finishVoiceTake({
+      ...finish,
+      fishWav: tts.wav,
+      effectWav: effected === tts.wav ? null : effected,
     });
+    const built = finished.built;
+    const keepStages = (): Promise<void> => saveFinishedStages(modId, tgtLang, takeRel, finished);
 
     const reference = { ...voiceTakeSource(entry, row), takePath: takeDest };
     /** Stamp the take just written and keep a copy in the reference voice store. */
@@ -231,6 +252,7 @@ export const processVoiceLocalizeEntry = async (
         () => writeVoiceTake(takeDest, built),
         reference,
       );
+      if (settled.kind !== 'kept') await keepStages();
       if (settled.kind === 'kept') {
         log.info(`Voice ${prefix}${takeRel} kept (${settled.reason})`);
         return {
@@ -249,12 +271,14 @@ export const processVoiceLocalizeEntry = async (
 
     const baselinePath = fs.existsSync(takeDest) ? takeDest : null;
     if (!force && writeVoiceTakeIfChanged(takeDest, built, baselinePath)) {
+      await keepStages();
       await recordTake();
       log.info(`Voice ${prefix}${takeRel}`);
       return { kind: 'written', relPath: prefix + takeRel, voiceSimilarity: tts.voiceSimilarity };
     }
     if (force) {
       writeVoiceTake(takeDest, built);
+      await keepStages();
       await recordTake();
       log.info(`Voice ${prefix}${takeRel}`);
       return { kind: 'written', relPath: prefix + takeRel, voiceSimilarity: tts.voiceSimilarity };

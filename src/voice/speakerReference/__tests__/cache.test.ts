@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { VoiceFileEntry } from '../../discoverVoiceFiles';
 import { getOrDecodeEntryReferenceWav, getOrReuseSpeakerReferenceWav } from '../cache';
 import { isUsableWavFile, wavDurationSec } from '../pcm';
+import { seedVoiceStems, useTempModStorage } from '../../../testing/voiceStems';
 
 const SAMPLE_RATE = 22_050;
 
@@ -35,6 +36,7 @@ const writeTestWav = (filePath: string, durationSec: number): void => {
 };
 
 describe('speaker reference cache', () => {
+  useTempModStorage({ beforeAll, afterAll });
   let tmpDir: string;
   let entryDir: string;
   let workDir: string;
@@ -48,11 +50,15 @@ describe('speaker reference cache', () => {
 
   afterEach(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
-  const makeEntry = (lineKey: string, durationSec: number): VoiceFileEntry => {
+  const makeEntry = async (
+    lineKey: string,
+    durationSec: number,
+    separated = true,
+  ): Promise<VoiceFileEntry> => {
     const fileName = `${lineKey}_1.wav`;
     const absolutePath = path.join(tmpDir, 'pkg', fileName);
     writeTestWav(absolutePath, durationSec);
-    return {
+    const entry: VoiceFileEntry = {
       relPath: `Sound/Voice/Mod.esp/Speaker/${fileName}`,
       absolutePath,
       fileName,
@@ -60,10 +66,12 @@ describe('speaker reference cache', () => {
       variant: 1,
       ext: 'wav',
     };
+    if (separated) await seedVoiceStems(entry);
+    return entry;
   };
 
   it('decodes the same take from parallel lines without corrupting the cache', async () => {
-    const entry = makeEntry('00000001', 2);
+    const entry = await makeEntry('00000001', 2);
 
     const paths = await Promise.all(
       Array.from({ length: 4 }, () => getOrDecodeEntryReferenceWav(entry, entryDir, workDir)),
@@ -76,9 +84,8 @@ describe('speaker reference cache', () => {
     expect(fs.readdirSync(workDir)).toEqual([]);
   });
 
-  it('leaves no cache files behind when a take fails to decode', async () => {
-    const entry = makeEntry('00000002', 1);
-    fs.writeFileSync(entry.absolutePath, 'not audio at all');
+  it('leaves no cache files behind when a take is not separated', async () => {
+    const entry = await makeEntry('00000002', 1, false);
 
     await expect(getOrDecodeEntryReferenceWav(entry, entryDir, workDir)).rejects.toThrow();
     expect(fs.existsSync(entryDir) ? fs.readdirSync(entryDir) : []).toEqual([]);
@@ -86,7 +93,7 @@ describe('speaker reference cache', () => {
   });
 
   it('publishes the speaker WAV only once it is complete', async () => {
-    const entry = makeEntry('00000003', 3);
+    const entry = await makeEntry('00000003', 3);
     const speakerDir = path.join(tmpDir, 'speaker-ref');
     const decoded = await getOrDecodeEntryReferenceWav(entry, entryDir, workDir);
 

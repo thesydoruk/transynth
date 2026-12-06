@@ -20,6 +20,7 @@ import { isDependencyUnavailableError } from '../../pipeline/errors';
 import { runPoolOverAsyncIterable } from '../../utils/concurrency';
 import type { VoiceFileEntry } from '../discoverVoiceFiles';
 import { prepareReferenceAudio } from '../prepareReferenceAudio';
+import { isVoiceNotSeparatedError } from '../stems/cleanVoice';
 import { canSynthesizeVoiceLine } from '../prepareVoiceTtsText';
 import { resolveVoiceSourceFileHashes, voiceSourceHashMapKey } from '../voiceSourceFileHashes';
 import { designedVoiceOf, loadDesignedVoices } from './activeDesignedVoices';
@@ -39,6 +40,8 @@ export type ConvertModVoicesResult = {
   /** Takes whose clip was already there. */
   alreadyConverted: number;
   failed: number;
+  /** Takes whose original is not separated yet (`voice-separate` first). */
+  notSeparated: number;
   /** Speakers that have no voice yet, and how many of the mod's takes are theirs. */
   speakersWithoutVoice: string[];
   takesWithoutVoice: number;
@@ -87,6 +90,7 @@ export const convertModVoices = async (
     converted: 0,
     alreadyConverted: 0,
     failed: 0,
+    notSeparated: 0,
     speakersWithoutVoice: [],
     takesWithoutVoice: 0,
     cancelled: false,
@@ -139,7 +143,10 @@ export const convertModVoices = async (
   }
 
   const report = (): void =>
-    options.onProgress?.(result.alreadyConverted + result.converted + result.failed, result.takes);
+    options.onProgress?.(
+      result.alreadyConverted + result.converted + result.failed + result.notSeparated,
+      result.takes,
+    );
   report();
   if (pending.length === 0) return result;
 
@@ -175,6 +182,10 @@ export const convertModVoices = async (
       if (options.signal?.aborted) return;
       // The service is gone for longer than the job may wait: stop, a later run resumes.
       if (isDependencyUnavailableError(err)) throw err;
+      if (isVoiceNotSeparatedError(err)) {
+        result.notSeparated += 1;
+        return;
+      }
       result.failed += 1;
       if (result.warnings.length < MAX_WARNINGS) {
         const message = err instanceof Error ? err.message : String(err);

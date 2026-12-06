@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type { PrepareVoiceTtsTextResult } from './prepareVoiceTtsText';
+import { VOICE_STEMS_VERSION } from './stems/manifest';
 import { applyEffortTag } from './vocalEffort/decide';
 import { resolveTtsLanguage } from './voiceToolPaths';
 
@@ -21,10 +22,13 @@ export type VoiceTtsPayload = {
 /** Stable SHA-256 of the TTS request text fields (order-independent JSON). */
 export const computeVoiceTtsPayloadVersion = (payload: VoiceTtsPayload): string => {
   // `voice` is written only when set, so the stamps of takes made before it existed hold.
+  // `stems`: every take is cloned from its separated clean voice, so a new separation
+  // makes it stale; the placement and the mix over the bed have their own stamp.
   const canonical = JSON.stringify({
     audioPost: VOICE_AUDIO_POST_VERSION,
     language: payload.language,
     speakerText: payload.speakerText?.trim() ?? '',
+    stems: VOICE_STEMS_VERSION,
     text: payload.text.trim(),
     ...(payload.voice ? { voice: payload.voice } : {}),
   });

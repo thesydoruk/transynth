@@ -6,6 +6,7 @@ import {
   synthesizeModVoiceLineBuffers,
   type SynthesizeModVoiceLineOptions,
 } from './synthesizeModVoiceLineBuffers';
+import { saveFinishedStages } from './stems/finishVoiceTake';
 import { FUZ_TAKES } from './takeFormat';
 import { takeOnDisk, writeVoiceTake, writeVoiceTakeIfChanged } from './takeSidecars';
 import { loadVoiceSynthesisVersion, speakerKeyFromVoiceRelPath } from './voiceSynthesisState';
@@ -87,8 +88,9 @@ export const synthesizeModVoiceLine = async (
   const originPlugin = originFromVoiceRelPath(built.takeRel);
   const files = { ...built.reference, takePath: takeDest };
   /** Stamp the take just written and keep a copy in the reference voice store. */
-  const recordTake = (): Promise<void> =>
-    recordVoiceTake(db, files, {
+  const recordTake = async (): Promise<void> => {
+    await saveFinishedStages(opts.modId, opts.tgtLang, built.takeRel, built.finished);
+    await recordVoiceTake(db, files, {
       modId: opts.modId,
       lineKey: opts.lineKey,
       variant: opts.variant,
@@ -98,6 +100,7 @@ export const synthesizeModVoiceLine = async (
       ttsTextVersion: built.payloadVersion,
       voiceSimilarity: built.voiceSimilarity,
     });
+  };
   const baselinePath = fs.existsSync(takeDest) ? takeDest : null;
   if (!opts.force && writeVoiceTakeIfChanged(takeDest, built.take, baselinePath)) {
     await recordTake();

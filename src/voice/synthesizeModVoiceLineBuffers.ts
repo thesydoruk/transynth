@@ -33,6 +33,7 @@ import {
 } from './prepareVoiceTtsText';
 import { voiceTakeSource, type VoiceTakeSource } from './referenceVoiceTakeHooks';
 import { FUZ_TAKES, type BuiltVoiceTake, type VoiceTakeFormat } from './takeFormat';
+import { finishVoiceTake, type FinishedVoiceTake } from './stems/finishVoiceTake';
 import { loadTakeSpeakerSexResolver } from './takeSpeakerSex';
 import type { EffortTag } from './vocalEffort';
 import {
@@ -87,6 +88,8 @@ export type SynthesizeModVoiceLineBuffersResult =
       voiceSimilarity: number | null;
       /** The original take the line was cloned from, and the text spoken over it. */
       reference: VoiceTakeSource;
+      /** Every stage of the take, to keep beside it once it is written. */
+      finished: FinishedVoiceTake;
     }
   | { ok: false; reason: string; message: string };
 
@@ -247,16 +250,19 @@ export const synthesizeModVoiceLineBuffers = async (
     );
 
     const speakerSexOf = await loadTakeSpeakerSexResolver(db, opts.modId, takes);
-    const built = await takes.build({
+    const effected = await applyDesignedVoiceEffect(tts.wav, designedVoices, speakerKey);
+    const finished = await finishVoiceTake({
+      takes,
       game,
-      ttsWav: await applyDesignedVoiceEffect(tts.wav, designedVoices, speakerKey),
       workDir,
-      fileName: entry.fileName,
+      entry,
       text: prepared.text,
-      sourceTakePath: entry.absolutePath,
       actor: speakerSexOf?.(speakerKey),
       includePreviewWav: true,
+      fishWav: tts.wav,
+      effectWav: effected === tts.wav ? null : effected,
     });
+    const built = finished.built;
 
     if (!built.previewWav) {
       return { ok: false, reason: 'tts_failed', message: 'TTS preview WAV was not built' };
@@ -270,6 +276,7 @@ export const synthesizeModVoiceLineBuffers = async (
       payloadVersion,
       voiceSimilarity: tts.voiceSimilarity,
       reference: voiceTakeSource(entry, row),
+      finished,
     };
   } catch (err) {
     if (isDependencyUnavailableError(err)) throw err;

@@ -48,8 +48,13 @@ export type BuiltVoiceTake = {
 
 export type BuildVoiceTakeInput = {
   game: GameId;
-  /** WAV bytes as the TTS server returned them. */
+  /** WAV bytes of the take: the voice mixed over the original's bed. */
   ttsWav: Buffer;
+  /**
+   * WAV of the voice alone on the same timeline, for lip-sync: shots and music in
+   * the mix must not move the lips. Absent: lip-sync is made from `ttsWav`.
+   */
+  lipWav?: Buffer;
   /** Scratch directory the caller owns and removes. */
   workDir: string;
   /** File name of the source take; its stem names the scratch files. */

@@ -17,6 +17,7 @@ export type BuiltVoicedFuz = {
 /**
  * Build a Bethesda `.fuz` from TTS WAV bytes (FO4 convert + LIP + xWMA).
  * Speech level is already matched on the TTS server to the first speaker_wav.
+ * `lipWav`: the voice alone, when the take's audio is a mix.
  */
 export const buildVoicedFuzFromTtsWav = async (
   game: GameId,
@@ -24,7 +25,7 @@ export const buildVoicedFuzFromTtsWav = async (
   workDir: string,
   fileName: string,
   translation: string,
-  options?: { includePreviewWav?: boolean },
+  options?: { includePreviewWav?: boolean; lipWav?: Buffer },
 ): Promise<BuiltVoicedFuz> => {
   const stem = voiceStem(fileName);
   const rawWav = path.join(workDir, `${stem}.raw.wav`);
@@ -36,7 +37,14 @@ export const buildVoicedFuzFromTtsWav = async (
   await convertToFo4Wav(rawWav, fo4Wav);
 
   await encodeWavToXwm(fo4Wav, xwmPath);
-  await generateLipFile(game, fo4Wav, lipPath, translation);
+  let lipSource = fo4Wav;
+  if (options?.lipWav) {
+    const rawLip = path.join(workDir, `${stem}.lip.raw.wav`);
+    lipSource = path.join(workDir, `${stem}.lip.fo4.wav`);
+    writeTempWav(rawLip, options.lipWav);
+    await convertToFo4Wav(rawLip, lipSource);
+  }
+  await generateLipFile(game, lipSource, lipPath, translation);
 
   return {
     fuzData: writeFuz(fs.readFileSync(lipPath), fs.readFileSync(xwmPath)),

@@ -16,6 +16,7 @@ import { CONFIG } from '../../config';
 import type { Tx } from '../../db';
 import { referenceGameKey } from '../../games/referenceKey';
 import { convertedClipPath } from '../../modStorage';
+import { VOICE_STEMS_VERSION } from '../stems/manifest';
 import { writeBufferAtomic } from './atomicWrite';
 
 export type VoiceConversionSettings = {
@@ -28,7 +29,8 @@ export const VOICE_CONVERSION_DEFAULTS: VoiceConversionSettings = { steps: 30 };
 /**
  * What the service converts with, apart from the settings sent to it. Raise the
  * number when the service's model or its fixed settings change, and every
- * stored clip becomes one of an older version.
+ * stored clip becomes one of an older version. The clip is converted from the
+ * take's clean voice, so a new separation makes it older too.
  */
 const CONVERSION_ENGINE = 'seed-vc-f0-44k/1';
 
@@ -36,7 +38,10 @@ const CONVERSION_ENGINE = 'seed-vc-f0-44k/1';
 export const voiceConversionVersion = (
   settings: VoiceConversionSettings = VOICE_CONVERSION_DEFAULTS,
 ): string =>
-  crypto.createHash('sha256').update(`${CONVERSION_ENGINE}|steps=${settings.steps}`).digest('hex');
+  crypto
+    .createHash('sha256')
+    .update(`${CONVERSION_ENGINE}|stems=${VOICE_STEMS_VERSION}|steps=${settings.steps}`)
+    .digest('hex');
 
 export type ConvertedClipSet = {
   /** The mod's game id; folded into the reference game key here. */

@@ -2,10 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sha1Hex } from '../../utils/hash';
 import { ensureDir } from '../../utils/file';
-import { decodeAudioToReferenceWav, REFERENCE_WAV_SAMPLE_RATE } from '../ffmpegAudio';
-import { extractXwmFromFuzFile } from '../../formats/fuz';
 import type { VoiceFileEntry } from '../discoverVoiceFiles';
-import { decodeWemTakeToWav } from '../wemTakeAudio';
+import { decodeCleanVoiceToReferenceWav } from '../stems/cleanVoice';
+import { VOICE_STEMS_VERSION } from '../stems/manifest';
 import { MIN_REFERENCE_DURATION_SEC } from './constants';
 import { isUsableWavFile, wavDurationSec } from './pcm';
 
@@ -21,9 +20,10 @@ const isReusableSpeakerReference = (wavPath: string): boolean =>
 export const entryReferenceId = (entry: VoiceFileEntry): string =>
   `${entry.originPlugin ? `${entry.originPlugin}_` : ''}${entry.lineKey}_${entry.variant}`;
 
+/** Cache key of a decoded take: the file and the separation its clean voice comes from. */
 export const sourceDigest = (sourcePath: string): string => {
   const stat = fs.statSync(sourcePath);
-  return sha1Hex(`${sourcePath}|${stat.mtimeMs}|${stat.size}`);
+  return sha1Hex(`${sourcePath}|${stat.mtimeMs}|${stat.size}|${VOICE_STEMS_VERSION}`);
 };
 
 const readCacheMarker = (markerPath: string): string | null => {
@@ -130,34 +130,11 @@ export const tryCachedSpeakerReference = (
   return wavPath;
 };
 
+/** A take's clean voice (`stems/cleanVoice`), never the file as it is. */
 const decodeEntryToReferenceWav = async (
   entry: VoiceFileEntry,
   outputPath: string,
-  tempDir: string,
+  _tempDir: string,
 ): Promise<void> => {
-  if (entry.ext === 'wav') {
-    await decodeAudioToReferenceWav(entry.absolutePath, outputPath);
-    return;
-  }
-
-  if (entry.ext === 'wem') {
-    await decodeWemTakeToWav(entry.absolutePath, outputPath, REFERENCE_WAV_SAMPLE_RATE);
-    return;
-  }
-
-  if (entry.ext === 'fuz') {
-    const xwmPath = path.join(
-      tempDir,
-      `${entryReferenceId(entry)}.${uniqueSuffix()}.src.audio.xwm`,
-    );
-    try {
-      fs.writeFileSync(xwmPath, extractXwmFromFuzFile(entry.absolutePath));
-      await decodeAudioToReferenceWav(xwmPath, outputPath);
-    } finally {
-      fs.rmSync(xwmPath, { force: true });
-    }
-    return;
-  }
-
-  await decodeAudioToReferenceWav(entry.absolutePath, outputPath);
+  await decodeCleanVoiceToReferenceWav(entry.absolutePath, outputPath);
 };

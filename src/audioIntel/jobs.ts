@@ -48,6 +48,8 @@ export type SeparationResult = AudioIntelTranscript & {
   overlaps: Array<{ start: number; end: number }>;
   dropped_segments?: number;
   elapsed_s?: number;
+  /** The service's result as it sent it, words and voice prints included. */
+  raw?: Record<string, unknown>;
 };
 
 export type SubmitSeparationOptions = {
@@ -120,6 +122,7 @@ export const getSeparationJob = async (
         overlaps: (raw.overlaps as SeparationResult['overlaps']) ?? [],
         dropped_segments: raw.dropped_segments as number | undefined,
         elapsed_s: raw.elapsed_s as number | undefined,
+        raw,
       } satisfies SeparationResult)
     : null;
   return { job: jobFromBody(job.host, body), result };

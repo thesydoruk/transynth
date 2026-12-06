@@ -62,6 +62,8 @@ const { buildVoicedWemFromTtsWav } = await import('../synthesizeVoicedWem');
 const { wemFfxanimTakes } = await import('../takeFormat');
 const { processVoiceLocalizeEntry } = await import('../processVoiceLocalizeEntry');
 const { _resetInfoVoiceResponseCacheForTests } = await import('../infoResponseNumbers');
+const { seedVoiceStems, useTempModStorage } = await import('../../testing/voiceStems');
+useTempModStorage({ beforeAll, afterAll });
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wem-take-build-vorbis-'));
 const TTS_SECONDS = 1.4;
@@ -169,7 +171,7 @@ describe('one line of a mod-wide job, with Wwise Vorbis takes', () => {
     text: 'Привіт, капітане.',
   } as Extract<PrepareVoiceTtsTextResult, { action: 'synthesize' }>;
 
-  beforeAll(() => {
+  beforeAll(async () => {
     writePlugin(
       path.join(packageDir, 'Mod.esm'),
       [],
@@ -177,9 +179,10 @@ describe('one line of a mod-wide job, with Wwise Vorbis takes', () => {
     );
     const voice = path.join(packageDir, 'Sound', 'Voice', 'Mod.esm', 'NPCFAndreja');
     touch(path.join(voice, '00ae4a02.wem'), sourceTake32);
-  });
+    await seedVoiceStems({ absolutePath: path.join(voice, '00ae4a02.wem'), ext: 'wem' });
+  }, 60_000);
 
-  it('decodes the Vorbis source take for the reference and writes a Vorbis dub', async () => {
+  it('separates the Vorbis source take for the reference and writes a Vorbis dub', async () => {
     const entry = takes.discover(packageDir, 'Mod.esm').find((take) => take.lineKey === '000800')!;
     const result = await processVoiceLocalizeEntry(entry, row, prepared, {
       db,
@@ -209,7 +212,7 @@ describe('one line of a mod-wide job, with Wwise Vorbis takes', () => {
       relPath: 'Sound/Voice/Mod.esm/NPCFAndreja/00ae4a02.wem',
       voiceSimilarity: 0.61,
     });
-    // The reference clip handed to TTS was the decoded Vorbis take: one second of audio.
+    // The reference clip handed to TTS was the take's separated voice: one second of audio.
     expect(ttsCalls).toHaveLength(1);
     const reference = wavHeader(ttsCalls[0]!.reference);
     expect(reference.samples / reference.sampleRate).toBeCloseTo(1, 2);
@@ -219,6 +222,8 @@ describe('one line of a mod-wide job, with Wwise Vorbis takes', () => {
     expect(describeWem(fs.readFileSync(dub)).codec).toBe('vorbis');
     expect(written.sampleRate).toBe(32000);
     expect(written.samples).toBe(Math.round(TTS_SECONDS * 32000));
-    expect(fs.readFileSync(dub.replace(/\.wem$/, '.ffxanim'), 'utf8')).toBe('ffxanim:00ae4a02.wav');
+    expect(fs.readFileSync(dub.replace(/\.wem$/, '.ffxanim'), 'utf8')).toBe(
+      'ffxanim:00ae4a02.lip.wav',
+    );
   }, 120_000);
 });
