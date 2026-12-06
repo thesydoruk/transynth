@@ -3,19 +3,11 @@ import { useTranslation } from 'react-i18next';
 import type { VoiceEffortChoice, VoiceLinePreview } from '../../../../../../api';
 import { StatusBadge } from '../../../../../../components/StatusBadge';
 import type { CommitAdvance } from '../../../DialogsMode/components/DialogLineRow/DialogLineRow';
-import { playTrackKey, type PlayKind } from '../../voiceLineKeys';
-import { VoiceSimilarityScore } from '../../../VoiceSimilarityScore';
-import { VoiceEffortBadge } from './VoiceEffortBadge';
-import colors from '../../stageColors.module.scss';
+import type { PlayKind } from '../../voiceLineKeys';
+import { voiceRowSlots, type VoiceRowSlots } from './voiceRowSlots';
 import styles from './VoiceLineRow.module.scss';
 
-export type { CommitAdvance };
-
-const STAGE_COLOR: Record<PlayKind, string> = {
-  source: 'original',
-  designed: 'convert',
-  translation: 'final',
-};
+export type { CommitAdvance, VoiceRowSlots };
 
 export interface VoiceLineRowProps {
   line: VoiceLinePreview;
@@ -31,8 +23,8 @@ export interface VoiceLineRowProps {
   regenerateOpen: boolean;
   /** The speaker has a designed voice, so the line may have a clip in it. */
   designedVoice?: boolean;
-  /** Every stage of the take, shown under the focused line. */
-  stages?: ReactNode;
+  /** The playback row in stage order; without it the row's own buttons stand alone. */
+  stages?: (slots: VoiceRowSlots) => ReactNode;
   /** Vocal-effort tagging: unset for a game that never tags lines. */
   effort?: {
     active: boolean;
@@ -129,29 +121,15 @@ export const VoiceLineRow = ({
     }
   };
 
-  const voiceButton = (kind: PlayKind, label: string, title: string, visible: boolean) => {
-    if (!visible) return null;
-    const track = playTrackKey(kind, line);
-    const playing = playingTrack === track;
-    const loading = loadingTrack === track;
-
-    return (
-      <button
-        type="button"
-        data-stage={STAGE_COLOR[kind]}
-        className={`${styles.voiceButton} ${colors.stage} ${playing ? styles.voicePlaying : ''}`}
-        onClick={() => void onPlay(line, kind)}
-        disabled={loading}
-        title={playing ? t('dialogs.stopPlayback') : title}
-        aria-label={playing ? t('dialogs.stopPlayback') : title}
-      >
-        <span className={styles.voiceGlyph} aria-hidden>
-          {loading ? '⋯' : playing ? '■' : '▶'}
-        </span>
-        {label}
-      </button>
-    );
-  };
+  const slots = voiceRowSlots({
+    line,
+    t,
+    designedVoice,
+    effort,
+    playingTrack,
+    loadingTrack,
+    onPlay,
+  });
 
   return (
     <article
@@ -178,34 +156,13 @@ export const VoiceLineRow = ({
           </span>
         )}
         <div className={styles.voice}>
-          {voiceButton('source', t('dialogs.playSource'), t('modEditor.voicePlayTitle'), true)}
-          {voiceButton(
-            'designed',
-            t('voice.designed.playClip'),
-            t('voice.designed.playClipTitle'),
-            designedVoice && !line.isOrphanAudio,
-          )}
-          {skipReason ? (
-            <span className={styles.skipReason} title={t(`dialogs.ttsSkipReason.${skipReason}`)}>
-              {t(`dialogs.ttsSkipReason.${skipReason}`)}
-            </span>
+          {stages ? (
+            stages(slots)
           ) : (
             <>
-              {voiceButton(
-                'translation',
-                t('dialogs.playTranslation'),
-                t('modEditor.voicePlayTranslationTitle'),
-                hasTranslationAudio,
-              )}
-              {hasTranslationAudio && <VoiceSimilarityScore score={line.voiceSimilarity} />}
-              {effort && !line.isOrphanAudio && (
-                <VoiceEffortBadge
-                  line={line}
-                  active={effort.active}
-                  pending={effort.pending}
-                  onChoose={effort.onChoose}
-                />
-              )}
+              {slots.source}
+              {slots.designed}
+              {slots.final}
             </>
           )}
         </div>
@@ -272,7 +229,6 @@ export const VoiceLineRow = ({
         </div>
       </div>
 
-      {focused && stages}
       <p className={styles.source}>{line.source ?? '—'}</p>
 
       {editable && editing ? (

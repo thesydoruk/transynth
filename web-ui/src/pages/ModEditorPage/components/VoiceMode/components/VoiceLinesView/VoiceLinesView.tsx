@@ -6,7 +6,7 @@ import type { ModAiJobEntry } from '../../../../../../modAiJobsStore';
 import { lineKey, type PlayKind } from '../../voiceLineKeys';
 import type { VoiceLineCounts } from '../../filterVoiceLines';
 import type { VoiceLineFilter } from '../../hooks/useVoiceState';
-import type { CommitAdvance } from './VoiceLineRow';
+import type { CommitAdvance, VoiceRowSlots } from './VoiceLineRow';
 import { VoiceLineRow } from './VoiceLineRow';
 import { VoiceLinesHeader } from './VoiceLinesHeader';
 import styles from './VoiceLinesView.module.scss';
@@ -73,8 +73,8 @@ export interface VoiceLinesViewProps {
   voicePanel?: ReactNode;
   /** The speaker has a designed voice: each line offers its converted clip. */
   designedVoice?: boolean;
-  /** The stage buttons of the focused line. */
-  renderStages?: (line: VoiceLinePreview) => ReactNode;
+  /** A line's playback row in stage order, its own buttons placed among the take's stages. */
+  renderStages?: (line: VoiceLinePreview, slots: VoiceRowSlots) => ReactNode;
 }
 
 /** Right column: header filters and the stream of voice lines. */
@@ -199,7 +199,7 @@ export const VoiceLinesView = ({
                       regenerateLine.variant === line.variant
                     }
                     designedVoice={designedVoice}
-                    stages={renderStages?.(line)}
+                    stages={renderStages && ((slots) => renderStages(line, slots))}
                     effort={
                       effort && {
                         active: effort.active,

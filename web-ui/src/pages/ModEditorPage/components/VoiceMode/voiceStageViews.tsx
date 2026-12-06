@@ -2,11 +2,12 @@ import type { ReactNode } from 'react';
 import type { VoiceLinePreview } from '../../../../api';
 import { VoiceSeparatePanel } from './components/VoiceSeparatePanel';
 import { VoiceStageButtons } from './components/VoiceStageButtons';
+import type { VoiceRowSlots } from './components/VoiceLinesView/VoiceLineRow';
 import type { useVoicePlayback } from './hooks/useVoicePlayback';
 
 /**
  * The separation controls under the speaker's header (after the designed voice
- * panel) and the stage buttons of the focused line.
+ * panel) and every line's playback row in stage order.
  */
 export const voiceStageViews = (opts: {
   modId: number;
@@ -30,11 +31,12 @@ export const voiceStageViews = (opts: {
         />
       </>
     ),
-    renderStages: (line: VoiceLinePreview) => (
+    renderStages: (line: VoiceLinePreview, slots: VoiceRowSlots) => (
       <VoiceStageButtons
         modId={modId}
         targetLang={targetLang}
         line={line}
+        slots={slots}
         playingTrack={playback.playingTrack}
         loadingTrack={playback.loadingTrack}
         onPlayUrl={playback.playUrl}

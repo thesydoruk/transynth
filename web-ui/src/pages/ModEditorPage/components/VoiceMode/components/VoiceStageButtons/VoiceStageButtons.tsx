@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api, voiceStageAudioUrl, type VoiceLinePreview } from '../../../../../../api';
 import { lineKey } from '../../voiceLineKeys';
+import type { VoiceRowSlots } from '../VoiceLinesView/VoiceLineRow';
 import colors from '../../stageColors.module.scss';
 import styles from './VoiceStageButtons.module.scss';
 
@@ -9,6 +10,8 @@ export interface VoiceStageButtonsProps {
   modId: number;
   targetLang: string;
   line: VoiceLinePreview;
+  /** The row's own buttons: the original, the converted clip and the final take. */
+  slots: VoiceRowSlots;
   playingTrack: string | null;
   loadingTrack: string | null;
   /** The shared single track: a click on the playing stage stops it. */
@@ -18,35 +21,50 @@ export interface VoiceStageButtonsProps {
 type StageButton = { key: string; stage: string; color: string; label: string; speaker?: string };
 
 /**
- * Every stage of the focused line's take on its own: the separated original
- * (the line's speaker, other voices, the bed) and the dub before it was mixed.
- * The original, the converted clip and the final take stay on the line's row.
+ * A line's playback in the order the take is made: the original, its separation
+ * (the line's speaker, other voices, the bed), the converted clip, the dub before
+ * the effect and before the mix, and the final take. Shown on every row.
  */
 export const VoiceStageButtons = ({
   modId,
   targetLang,
   line,
+  slots,
   playingTrack,
   loadingTrack,
   onPlayUrl,
 }: VoiceStageButtonsProps) => {
   const { t } = useTranslation();
   const query = useQuery({
-    queryKey: ['voiceStages', modId, targetLang, lineKey(line)],
+    // A new take changes its stages; its similarity is the row's sign of one.
+    queryKey: [
+      'voiceStages',
+      modId,
+      targetLang,
+      lineKey(line),
+      line.hasTranslationAudio,
+      line.voiceSimilarity,
+    ],
     queryFn: () => api.voiceStems.stages(modId, line, targetLang),
     enabled: !line.isOrphanAudio,
     retry: false,
+    staleTime: 60_000,
   });
   const stages = query.data;
-  if (line.isOrphanAudio) return null;
   if (!stages) {
-    return query.isError ? null : <div className={styles.stages} />;
+    return (
+      <>
+        {slots.source}
+        {slots.designed}
+        {slots.final}
+      </>
+    );
   }
 
-  const buttons: StageButton[] = [];
+  const separation: StageButton[] = [];
   let other = 1;
   for (const speaker of stages.speakers) {
-    buttons.push(
+    separation.push(
       speaker.main
         ? { key: 'main', stage: 'main', color: 'main', label: t('voice.stages.main') }
         : {
@@ -59,57 +77,66 @@ export const VoiceStageButtons = ({
     );
   }
   if (stages.separated && !stages.mainSpeaker) {
-    buttons.unshift({ key: 'main', stage: 'main', color: 'main', label: t('voice.stages.speech') });
+    separation.unshift({
+      key: 'main',
+      stage: 'main',
+      color: 'main',
+      label: t('voice.stages.speech'),
+    });
   }
   if (stages.hasBackground) {
-    buttons.push({
+    separation.push({
       key: 'background',
       stage: 'background',
       color: 'background',
       label: t('voice.stages.background'),
     });
   }
-  for (const stage of ['fish', 'effect'] as const) {
-    if (stages.takeStages.includes(stage)) {
-      buttons.push({ key: stage, stage, color: stage, label: t(`voice.stages.${stage}`) });
-    }
-  }
+  const take: StageButton[] = (['fish', 'effect'] as const)
+    .filter((stage) => stages.takeStages.includes(stage))
+    .map((stage) => ({ key: stage, stage, color: stage, label: t(`voice.stages.${stage}`) }));
+
+  const stageButton = (button: StageButton) => {
+    const track = `stage:${button.key}:${lineKey(line)}`;
+    const playing = playingTrack === track;
+    const speakerText = stages.speakers.find((s) => s.id === button.speaker)?.text;
+    return (
+      <button
+        key={button.key}
+        type="button"
+        data-stage={button.color}
+        className={`${styles.button} ${colors.stage} ${playing ? styles.playing : ''}`}
+        disabled={loadingTrack === track}
+        title={speakerText || t(`voice.stages.${button.color}Title`)}
+        onClick={() =>
+          onPlayUrl(
+            track,
+            voiceStageAudioUrl(modId, line, button.stage, {
+              targetLang,
+              speaker: button.speaker,
+              version: query.dataUpdatedAt,
+            }),
+            t('voice.stages.playError'),
+          )
+        }
+      >
+        <span className={styles.glyph} aria-hidden>
+          {loadingTrack === track ? '⋯' : playing ? '■' : '▶'}
+        </span>
+        {button.label}
+      </button>
+    );
+  };
 
   const flags = stages.flags;
   return (
-    <div className={styles.stages}>
+    <>
+      {slots.source}
       {!stages.separated && <span className={styles.flag}>{t('voice.stages.notSeparated')}</span>}
-      {buttons.map((button) => {
-        const track = `stage:${button.key}:${lineKey(line)}`;
-        const playing = playingTrack === track;
-        const speakerText = stages.speakers.find((s) => s.id === button.speaker)?.text;
-        return (
-          <button
-            key={button.key}
-            type="button"
-            data-stage={button.color}
-            className={`${styles.button} ${colors.stage} ${playing ? styles.playing : ''}`}
-            disabled={loadingTrack === track}
-            title={speakerText || t(`voice.stages.${button.color}Title`)}
-            onClick={() =>
-              onPlayUrl(
-                track,
-                voiceStageAudioUrl(modId, line, button.stage, {
-                  targetLang,
-                  speaker: button.speaker,
-                  version: query.dataUpdatedAt,
-                }),
-                t('voice.stages.playError'),
-              )
-            }
-          >
-            <span className={styles.glyph} aria-hidden>
-              {loadingTrack === track ? '⋯' : playing ? '■' : '▶'}
-            </span>
-            {button.label}
-          </button>
-        );
-      })}
+      {separation.map(stageButton)}
+      {slots.designed}
+      {take.map(stageButton)}
+      {slots.final}
       {flags?.mainUncertain && (
         <span className={styles.flag}>{t('voice.stages.mainUncertain')}</span>
       )}
@@ -120,6 +147,6 @@ export const VoiceStageButtons = ({
           {t('voice.stages.gain', { gain: stages.mix.gain.toFixed(2) })}
         </span>
       )}
-    </div>
+    </>
   );
 };
