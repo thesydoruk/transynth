@@ -9,6 +9,7 @@ import { isDependencyUnavailableError } from '../../../../src/pipeline/errors';
 import {
   designSpeakerVoice,
   type DesignSpeakerVoiceResult,
+  type DesignSpeakerVoiceSkip,
 } from '../../../../src/voice/designed/designSpeakerVoice';
 import type { VoiceSex } from '../../../../src/voice/designed/pickDesign';
 import { runTrackedJob } from '../../runTrackedJob';
@@ -24,11 +25,10 @@ export type VoiceDesignJobParams = {
   label?: string;
 };
 
-/** What the status route and the browser read: the voice without its embedding. */
-export type VoiceDesignJobResult = Omit<DesignSpeakerVoiceResult, 'design'> & {
-  designId: number;
-  pitchSt: number | null;
-};
+/** What the status route and the browser read: the voice without its embedding, or the skip. */
+export type VoiceDesignJobResult =
+  | (Omit<DesignSpeakerVoiceResult, 'design'> & { designId: number; pitchSt: number | null })
+  | DesignSpeakerVoiceSkip;
 
 type Snapshot = {
   jobId: number;
@@ -80,9 +80,17 @@ export const voiceDesignHandler: JobHandler = async (db, ctx) => {
           onEvent({ type: 'progress', done, total });
         },
       });
-      const { design, ...rest } = made;
-      const result = { ...rest, designId: design.id, pitchSt: design.pitchSt };
-      log.info(`${tag} completed`, result);
+      let result: VoiceDesignJobResult;
+      if ('skipped' in made) {
+        result = made;
+        log.warn(
+          `${tag} skipped: ${made.separatedTakes} separated takes, at least ${made.needed} needed`,
+        );
+      } else {
+        const { design, ...rest } = made;
+        result = { ...rest, designId: design.id, pitchSt: design.pitchSt };
+        log.info(`${tag} completed`, result);
+      }
       onEvent({ type: 'done', done: snapshot.total, total: snapshot.total, result });
       return { ...snapshot, done: snapshot.total, status: 'completed', result };
     } catch (err) {

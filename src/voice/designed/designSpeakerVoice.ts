@@ -2,7 +2,9 @@
  * Make a voice for one speaker and give it to them.
  *
  * The speaker's original takes are measured first (speaker embedding, pitch),
- * so the new voice can be shown to differ from the actor. Then the voice-design
+ * so the new voice can be shown to differ from the actor. Only separated takes
+ * count (their clean voice is what is measured); a speaker with too few of them
+ * is skipped, not failed, and gets a voice once more of the mod is separated. Then the voice-design
  * service makes several samples from the description — every sample is another
  * voice — and the pick rules (`pickDesign`) choose one. When none passes, more
  * samples are made; the bar is not lowered.
@@ -17,6 +19,8 @@ import { loadImportedMod } from '../../modImport';
 import { isDependencyUnavailableError } from '../../pipeline/errors';
 import { mapWithConcurrency } from '../../utils/concurrency';
 import { prepareReferenceAudio } from '../prepareReferenceAudio';
+import { readVoiceStems } from '../stems/manifest';
+import { resolveVoiceSourceFileHashes, voiceSourceHashMapKey } from '../voiceSourceFileHashes';
 import {
   assignVoiceDesign,
   createVoiceDesign,
@@ -53,6 +57,8 @@ export const DESIGN_SAMPLE_TEXT =
 
 /** Original takes measured to learn the actor's voice. */
 const ACTOR_CLIPS = 8;
+/** Fewer separated takes than this and the speaker is skipped. */
+export const MIN_SEPARATED_TAKES = 3;
 const SAMPLES_PER_ROUND = 8;
 const MAX_ROUNDS = 3;
 /** Above this median pitch (semitones over 55 Hz) an unlabelled speaker is taken for a woman. */
@@ -85,6 +91,20 @@ export type DesignSpeakerVoiceResult = {
   samples: number;
 };
 
+/** The speaker has too few separated takes to measure the actor: nothing was made. */
+export type DesignSpeakerVoiceSkip = {
+  skipped: 'not-separated';
+  speakerKey: string;
+  separatedTakes: number;
+  needed: number;
+};
+
+class SpeakerNotSeparatedError extends Error {
+  constructor(readonly separatedTakes: number) {
+    super(`only ${separatedTakes} separated takes`);
+  }
+}
+
 type Sample = DesignCandidate<{ sample: DesignedVoiceSample; measured: VoiceMeasurement }>;
 
 /** The actor's voice, from the speaker's largest takes in this mod. */
@@ -105,12 +125,26 @@ const measureActor = async (
     targetLang: options.tgtLang.trim().toLowerCase(),
     speakerKey: options.speakerKey,
   });
-  // The largest files are the longest takes: the most voice per measurement.
+  if (takes.length === 0) throw new Error(`Speaker ${options.speakerKey} has no takes in this mod`);
+  const hashes = await resolveVoiceSourceFileHashes(
+    db,
+    takes.map((take) => ({
+      modId: options.modId,
+      relPath: take.entry.relPath,
+      absPath: take.entry.absolutePath,
+    })),
+    { trustStored: true },
+  );
+  // The largest separated files are the longest takes: the most voice per measurement.
   const sized = takes
+    .filter((take) => {
+      const sha1 = hashes.get(voiceSourceHashMapKey(options.modId, take.entry.relPath));
+      return sha1 != null && readVoiceStems(sha1) != null;
+    })
     .map((take) => ({ entry: take.entry, size: fs.statSync(take.entry.absolutePath).size }))
     .sort((a, b) => b.size - a.size)
     .slice(0, ACTOR_CLIPS);
-  if (sized.length === 0) throw new Error(`Speaker ${options.speakerKey} has no takes in this mod`);
+  if (sized.length < MIN_SEPARATED_TAKES) throw new SpeakerNotSeparatedError(sized.length);
 
   const measured = await mapWithConcurrency(sized, ACTOR_CLIPS, async ({ entry }, index) => {
     try {
@@ -161,7 +195,7 @@ const makeSamples = async (
 export const designSpeakerVoice = async (
   db: Tx,
   options: DesignSpeakerVoiceOptions,
-): Promise<DesignSpeakerVoiceResult> => {
+): Promise<DesignSpeakerVoiceResult | DesignSpeakerVoiceSkip> => {
   const instruct = options.instruct.trim();
   if (!instruct) throw new Error('A voice needs a description');
   const speakerKey = designSpeakerKey(options.speakerKey);
@@ -170,7 +204,19 @@ export const designSpeakerVoice = async (
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-design-'));
   try {
     options.onProgress?.(0, total);
-    const actor = await measureActor(db, options, workDir);
+    let actor: Awaited<ReturnType<typeof measureActor>>;
+    try {
+      actor = await measureActor(db, options, workDir);
+    } catch (err) {
+      if (!(err instanceof SpeakerNotSeparatedError)) throw err;
+      options.onProgress?.(total, total);
+      return {
+        skipped: 'not-separated',
+        speakerKey,
+        separatedTakes: err.separatedTakes,
+        needed: MIN_SEPARATED_TAKES,
+      };
+    }
     const sex =
       options.sex ??
       (actor.profile.pitchSt == null
