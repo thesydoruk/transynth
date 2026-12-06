@@ -83,17 +83,22 @@ const toFormReferences = (
   return reference;
 };
 
-/** One transcript per clip. Multi-ref uses `speaker_texts`; a single clip uses `speaker_text`. */
-const speakerTextsForClips = (
-  clips: TtsFormReference[],
-  fallback: string,
-): Array<string | undefined> => {
-  if (clips.length <= 1) {
-    const text = clips[0]?.speakerText?.trim();
-    return [text || undefined];
-  }
-  const firstKnown = clips.map((clip) => clip.speakerText?.trim()).find(Boolean) ?? fallback;
-  return clips.map((clip) => clip.speakerText?.trim() || firstKnown);
+/**
+ * The clips worth sending together. Fish pairs every clip of a multi-clip request
+ * with its own transcript, and a clip labelled with words it does not say derails
+ * the take (2026-12-06: a 14 s voice sample sent with a short line's text came back
+ * as gibberish). So a clip without a transcript is dropped when another has one;
+ * when none has, only the first goes, alone and without a transcript.
+ */
+const pairedClips = (clips: TtsFormReference[]): TtsFormReference[] => {
+  if (clips.length <= 1) return clips;
+  const withText = clips.filter((clip) => clip.speakerText?.trim());
+  if (withText.length === clips.length) return clips;
+  log.warn('TTS reference clips without a transcript dropped', {
+    clips: clips.length,
+    kept: withText.length || 1,
+  });
+  return withText.length > 0 ? withText : [clips[0]!];
 };
 
 /** Build multipart body for Fish Speech (`POST /v1/synthesize`). */
@@ -104,14 +109,14 @@ export const buildSynthesisForm = (
 ): FormData => {
   const trimmed = text.trim();
   if (!trimmed) throw new Error('TTS text is empty');
-  const clips = toFormReferences(reference, options.speakerText);
+  const clips = pairedClips(toFormReferences(reference, options.speakerText));
   const form = new FormData();
   form.append('text', trimmed);
   form.append('backend', 'fish-speech');
   if (options.language) form.append('language', options.language);
   const sourceText = options.sourceText?.trim();
   if (sourceText) form.append('source_text', sourceText);
-  const texts = speakerTextsForClips(clips, trimmed);
+  const texts = clips.map((clip) => clip.speakerText?.trim() || undefined);
   clips.forEach((clip, index) => {
     if (clip.wav.length === 0) throw new Error('Reference audio is empty');
     form.append('speaker_wav', new Blob([clip.wav], { type: 'audio/wav' }), `speaker-${index}.wav`);

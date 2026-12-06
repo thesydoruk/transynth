@@ -75,7 +75,7 @@ describe('voice effect', () => {
 
   it('puts the effect into the stamp of the speaker that has one', () => {
     const active = voices(assigned('npcmstrong', 'creature'), assigned('npcmvirgil', null));
-    const plain = `designed:14:${VC_VERSION.slice(0, 16)}`;
+    const plain = `designed:14:${VC_VERSION.slice(0, 16)}:ref-whole`;
     expect(designedVoiceStamp(active, 'NPCMVirgil')).toBe(plain);
     expect(designedVoiceStamp(active, 'NPCMStrong')).toBe(
       `${plain}:${voiceEffectStamp('creature')}`,
@@ -91,7 +91,7 @@ describe('voice effect', () => {
     });
     const first = [{ type: 'band', low_hz: 1470, high_hz: 10360 }];
     const second = [{ type: 'band', low_hz: 1500, high_hz: 10360 }];
-    const plain = `designed:14:${VC_VERSION.slice(0, 16)}`;
+    const plain = `designed:14:${VC_VERSION.slice(0, 16)}:ref-whole`;
     const stamp = (chain: VoiceEffectStep[]) =>
       designedVoiceStamp(voices(matched(chain)), 'RobotMrHandy');
     expect(stamp(first)).toMatch(new RegExp(`^${plain}:matched-[0-9a-f]{8}$`));

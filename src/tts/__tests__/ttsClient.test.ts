@@ -72,24 +72,27 @@ describe('buildSynthesisForm', () => {
     expect(form.getAll('speaker_texts')).toEqual(['Short line.', 'Speaker default.']);
   });
 
-  it('fills missing speaker_texts so multi-ref requests stay paired', () => {
+  it("never lends one clip's transcript to another: clips without one are dropped", () => {
     const form = buildSynthesisForm('Привіт.', [
       { wav: Buffer.from('RIFF-a'), speakerText: 'Short line.' },
       { wav: Buffer.from('RIFF-b') },
       { wav: Buffer.from('RIFF-c'), speakerText: '   ' },
     ]);
 
-    expect(form.getAll('speaker_wav')).toHaveLength(3);
-    expect(form.getAll('speaker_texts')).toEqual(['Short line.', 'Short line.', 'Short line.']);
+    expect(form.getAll('speaker_wav')).toHaveLength(1);
+    expect(form.get('speaker_text')).toBe('Short line.');
+    expect(form.getAll('speaker_texts')).toEqual([]);
   });
 
-  it('uses the line text when every extra clip is missing a transcript', () => {
+  it('sends the first clip alone, without a transcript, when no clip has one', () => {
     const form = buildSynthesisForm('Привіт.', [
       { wav: Buffer.from('RIFF-a') },
       { wav: Buffer.from('RIFF-b') },
     ]);
 
-    expect(form.getAll('speaker_texts')).toEqual(['Привіт.', 'Привіт.']);
+    expect(form.getAll('speaker_wav')).toHaveLength(1);
+    expect(form.get('speaker_text')).toBeNull();
+    expect(form.getAll('speaker_texts')).toEqual([]);
   });
 
   it('applies synthesis overrides', () => {

@@ -4,8 +4,11 @@
  * The line's own clip is its original take already converted into the
  * speaker's voice (`convertedClips`); where the original path would add or
  * substitute the speaker's reference, the sample of the designed voice stands
- * in. Nothing here falls back to the actor's audio: a speaker without a voice,
- * or a line not converted yet, is an error the caller reports.
+ * in, whole and with its own words: the sample always says `refText`, so it is
+ * never cut (a cut sample has no transcript, and a clip labelled with words it
+ * does not say derails Fish). Nothing here falls back to the actor's audio: a
+ * speaker without a voice, or a line not converted yet, is an error the caller
+ * reports.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -20,9 +23,8 @@ import {
 } from '../decideVoiceReferenceSource';
 import type { VoiceFileEntry } from '../discoverVoiceFiles';
 import { decodeAudioToReferenceWav } from '../ffmpegAudio';
-import { padShortClips, TTS_REFERENCE_MAX_SEC, writeWavOfLength } from '../fitTtsReference';
+import { padShortClips, TTS_REFERENCE_MAX_SEC, trimmedLineClip } from '../fitTtsReference';
 import { lineRefClip, type VoiceTtsRefClip } from '../pickShortVoiceReferences';
-import { MAX_REFERENCE_DURATION_SEC } from '../speakerReference/constants';
 import { wavDurationSec } from '../speakerReference/pcm';
 import type { TtsReferenceMode } from '../voiceToolPaths';
 import {
@@ -55,33 +57,37 @@ export type PickedDesignedReference = {
 const sampleCacheRoot = (): string => path.join(PATHS.voicePreview, '_designed');
 
 /**
- * The sample of a voice as a reference WAV, cut to the longest reference worth
- * sending. Decoded once and kept: every short line of the speaker uses it.
+ * The sample of a voice as a reference WAV, whole. Decoded once and kept: every
+ * short line of the speaker uses it.
  */
 const designSampleWav = async (design: VoiceDesign): Promise<string> => {
-  const cached = path.join(sampleCacheRoot(), `${design.id}-${design.audioSha1.slice(0, 12)}.wav`);
+  const name = `${design.id}-${design.audioSha1.slice(0, 12)}-whole.wav`;
+  const cached = path.join(sampleCacheRoot(), name);
   if (fs.existsSync(cached)) return cached;
   await fs.promises.mkdir(sampleCacheRoot(), { recursive: true });
-  const stem = path.join(sampleCacheRoot(), `tmp-${crypto.randomBytes(6).toString('hex')}`);
-  const decoded = `${stem}.wav`;
-  let cut: string | null = null;
+  const decoded = path.join(sampleCacheRoot(), `tmp-${crypto.randomBytes(6).toString('hex')}.wav`);
   try {
     await decodeAudioToReferenceWav(design.absPath, decoded);
-    const whole = wavDurationSec(decoded) <= MAX_REFERENCE_DURATION_SEC;
-    if (!whole) cut = writeWavOfLength(decoded, MAX_REFERENCE_DURATION_SEC, 'cut');
-    await fs.promises.rename(cut ?? decoded, cached);
+    await fs.promises.rename(decoded, cached);
   } finally {
     await fs.promises.unlink(decoded).catch(() => undefined);
-    if (cut) await fs.promises.unlink(cut).catch(() => undefined);
   }
   return cached;
 };
 
-/** The sample as a clip; its text is sent only when the sample was not cut. */
-const sampleClip = async (design: VoiceDesign): Promise<VoiceTtsRefClip> => {
+/**
+ * The sample as a clip with its words, or null when it cannot go: a recording
+ * without a transcript, or a sample longer than the server takes in `roomSec`.
+ */
+const sampleClip = async (
+  design: VoiceDesign,
+  roomSec = TTS_REFERENCE_MAX_SEC,
+): Promise<VoiceTtsRefClip | null> => {
+  const text = design.refText?.trim();
+  if (!text) return null;
   const wavPath = await designSampleWav(design);
-  const whole = design.durationSec <= MAX_REFERENCE_DURATION_SEC;
-  return lineRefClip(wavPath, whole ? (design.refText ?? '') : '', path.basename(wavPath));
+  if (wavDurationSec(wavPath) > roomSec) return null;
+  return lineRefClip(wavPath, text, path.basename(wavPath));
 };
 
 export const pickDesignedVoiceTtsReference = async (input: {
@@ -126,8 +132,12 @@ export const pickDesignedVoiceTtsReference = async (input: {
 
   // The same choices as for an original take (`pickVoiceTtsReference`), with the
   // sample of the voice where that path uses the speaker's reference.
-  if (wavDurationSec(convertedWav) > TTS_REFERENCE_MAX_SEC) {
-    return { clips: [await sampleClip(design)], strategy: 'speaker', matchTiming: false };
+  const lineSec = wavDurationSec(convertedWav);
+  if (lineSec > TTS_REFERENCE_MAX_SEC) {
+    const sample = await sampleClip(design);
+    return sample
+      ? { clips: [sample], strategy: 'speaker', matchTiming: false }
+      : { clips: [trimmedLineClip(lineClip)], strategy: 'line', matchTiming: false };
   }
   const decision = decideVoiceReferenceSource(
     input.referenceMode,
@@ -136,10 +146,14 @@ export const pickDesignedVoiceTtsReference = async (input: {
   );
   if (decision.kind === 'line') return { clips: [lineClip], strategy: 'line' };
   if (decision.kind === 'speaker') {
-    return { clips: [await sampleClip(design)], strategy: 'speaker' };
+    const sample = await sampleClip(design);
+    return sample
+      ? { clips: [sample], strategy: 'speaker' }
+      : { clips: [lineClip], strategy: 'line' };
   }
-  return {
-    clips: padShortClips([lineClip, await sampleClip(design)]),
-    strategy: 'short_with_default',
-  };
+  // A short line: its clip and the whole sample, when both fit the server's limit.
+  const sample = await sampleClip(design, TTS_REFERENCE_MAX_SEC - lineSec);
+  return sample
+    ? { clips: padShortClips([lineClip, sample]), strategy: 'short_with_default' }
+    : { clips: padShortClips([lineClip]), strategy: 'line' };
 };

@@ -97,14 +97,21 @@ const speakerEffectStamp = (assigned: AssignedVoiceDesign): string | null => {
 };
 
 /**
+ * How the reference of a designed voice is put together (`designedReference`).
+ * `ref-whole` (2026-12-06): the sample goes whole, with its words; takes made from
+ * the sample cut to 14 s and labelled with the line's text are stale.
+ */
+const DESIGNED_REFERENCE_VERSION = 'ref-whole';
+
+/**
  * What a take's version stamp says about its voice: nothing (null) for a game
  * on original voices, else the speaker's design, the conversion and the effect
  * put over the take, if any. A speaker without a voice gets a stamp no take can
  * carry, so a take cloned from the actor is never taken for current.
  *
- * @example designedVoiceStamp(voices, 'MaleBoston') // 'designed:12:3f9a0c5d2b7e8a41'
- * @example designedVoiceStamp(voices, 'NPCMStrong') // 'designed:14:3f9a0c5d2b7e8a41:creature-b80bd581'
- * @example designedVoiceStamp(voices, 'RobotMrHandy') // 'designed:15:3f9a0c5d2b7e8a41:matched-0c1d2e3f'
+ * @example designedVoiceStamp(voices, 'MaleBoston') // 'designed:12:3f9a0c5d2b7e8a41:ref-whole'
+ * @example designedVoiceStamp(voices, 'NPCMStrong') // 'designed:14:3f9a0c5d2b7e8a41:ref-whole:creature-b80bd581'
+ * @example designedVoiceStamp(voices, 'RobotMrHandy') // 'designed:15:3f9a0c5d2b7e8a41:ref-whole:matched-0c1d2e3f'
  */
 export const designedVoiceStamp = (
   voices: ActiveDesignedVoices | null,
@@ -113,7 +120,7 @@ export const designedVoiceStamp = (
   if (!voices) return null;
   const assigned = designedVoiceOf(voices, speakerKey);
   if (!assigned) return 'designed:none';
-  const voice = `designed:${assigned.design.id}:${voices.vcVersion.slice(0, 16)}`;
+  const voice = `designed:${assigned.design.id}:${voices.vcVersion.slice(0, 16)}:${DESIGNED_REFERENCE_VERSION}`;
   const effect = speakerEffectStamp(assigned);
   return effect ? `${voice}:${effect}` : voice;
 };
