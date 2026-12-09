@@ -1,6 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
 import { voiceConversionVersion } from '../convertedClips';
 import {
+  actorSimilarityLimit,
+  DESIGN_PICK_RULES,
   describesChild,
   judgeDesignSamples,
   mergeVoiceProfiles,
@@ -84,6 +86,7 @@ describe('pickDesign', () => {
   it('follows the rules it is given', () => {
     const rules = {
       maxActorSimilarity: 0.6,
+      childMaxActorSimilarity: 0.6,
       minPitchGapSt: 0,
       pitchWindowSt: { male: [0, 40], female: [0, 40] } as const,
       childPitchWindowSt: [0, 40] as const,
@@ -169,5 +172,27 @@ describe('summarizeDesignVerdicts', () => {
     expect(summarizeDesignVerdicts([], at(0, null), null)).toBe(
       'actor pitch unknown, window none; samples: ; actor similarity none, pitch none st',
     );
+  });
+});
+
+describe('the child similarity limit', () => {
+  // cos 66° ≈ 0.41, cos 68° ≈ 0.37: between the adult limit (0.25) and the child one (0.40).
+  const child = at(0, 28);
+  it('lets a child sample a little like its actor through, and still stops a close one', () => {
+    const near = candidate('near', 68, 34);
+    const tooNear = candidate('too-near', 66, 34);
+    expect(pickDesign([near], child, { sex: 'female', child: true })?.value).toBe('near');
+    expect(pickDesign([tooNear], child, { sex: 'female', child: true })).toBeNull();
+  });
+
+  it('keeps the adult limit for everyone else', () => {
+    expect(pickDesign([candidate('near', 68, 25)], at(0, 22), { sex: 'female' })).toBeNull();
+    expect(actorSimilarityLimit(DESIGN_PICK_RULES)).toBe(0.25);
+    expect(actorSimilarityLimit(DESIGN_PICK_RULES, true)).toBe(0.4);
+  });
+
+  it('judges the samples by the same limit', () => {
+    const { samples } = judgeDesignSamples([at(68, 34)], child, { sex: 'female', child: true });
+    expect(samples[0].rejected).toBeNull();
   });
 });

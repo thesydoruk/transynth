@@ -11,6 +11,9 @@
  * judged by ear). Pitch is in semitones above 55 Hz. A child's voice has its
  * own window: the model makes children far higher than an adult of either sex
  * (31–37 st for a girl of ten, 2026-12-09), so the sex windows would reject them all.
+ * Children also get a looser similarity limit: ECAPA hears children's voices as
+ * alike, so on 30 descriptions (ages 8–14, several timbres) no sample came below
+ * 0.25 to its child actor (0.24–0.70, 2026-12-09).
  */
 
 export type VoiceSex = 'male' | 'female';
@@ -18,6 +21,8 @@ export type VoiceSex = 'male' | 'female';
 export type DesignPickRules = {
   /** Highest allowed speaker similarity (cosine) to the original actor. */
   maxActorSimilarity: number;
+  /** The same for a child's voice. */
+  childMaxActorSimilarity: number;
   /** Smallest allowed distance from the actor's median pitch, semitones. */
   minPitchGapSt: number;
   /** Pitch a voice of each sex must stay in: outside it the voice reads as the other sex. */
@@ -28,6 +33,7 @@ export type DesignPickRules = {
 
 export const DESIGN_PICK_RULES: DesignPickRules = {
   maxActorSimilarity: 0.25,
+  childMaxActorSimilarity: 0.4,
   minPitchGapSt: 2,
   pitchWindowSt: { male: [7, 19], female: [20, 31] },
   childPitchWindowSt: [24, 40],
@@ -111,9 +117,16 @@ export const pickDesign = <T>(
 ): DesignPick<T> | null => {
   const rules = options.rules ?? DESIGN_PICK_RULES;
   const window = pitchWindowOf(rules, options);
+  const maxSimilarity = actorSimilarityLimit(rules, options.child);
   let best: DesignPick<T> | null = null;
   for (const candidate of candidates) {
-    const { actorSimilarity, pitchGapSt, rejected } = judge(candidate, actor, window, rules);
+    const { actorSimilarity, pitchGapSt, rejected } = judge(
+      candidate,
+      actor,
+      window,
+      maxSimilarity,
+      rules,
+    );
     if (rejected) continue;
     const similarities = (options.taken ?? [])
       .map((voice) => voiceSimilarity(candidate.embedding, voice.embedding))
@@ -136,10 +149,15 @@ const pitchWindowOf = (
 ): readonly [number, number] | null =>
   options.child ? rules.childPitchWindowSt : options.sex ? rules.pitchWindowSt[options.sex] : null;
 
+/** Highest allowed similarity to the actor: a child's voice has its own limit. */
+export const actorSimilarityLimit = (rules: DesignPickRules, child?: boolean): number =>
+  child ? rules.childMaxActorSimilarity : rules.maxActorSimilarity;
+
 const judge = (
   candidate: VoiceProfile,
   actor: VoiceProfile,
   window: readonly [number, number] | null,
+  maxActorSimilarity: number,
   rules: DesignPickRules,
 ): { actorSimilarity: number; pitchGapSt: number | null; rejected: DesignRejection | null } => {
   const actorSimilarity = voiceSimilarity(candidate.embedding, actor.embedding);
@@ -147,7 +165,7 @@ const judge = (
     candidate.pitchSt != null && actor.pitchSt != null
       ? Math.abs(candidate.pitchSt - actor.pitchSt)
       : null;
-  const rejected: DesignRejection | null = !(actorSimilarity <= rules.maxActorSimilarity)
+  const rejected: DesignRejection | null = !(actorSimilarity <= maxActorSimilarity)
     ? 'actor-similar'
     : // A voice whose pitch could not be measured cannot be shown to differ.
       candidate.pitchSt == null
@@ -181,7 +199,13 @@ export const judgeDesignSamples = (
   return {
     window,
     samples: candidates.map((candidate) => {
-      const { actorSimilarity, rejected } = judge(candidate, actor, window, rules);
+      const { actorSimilarity, rejected } = judge(
+        candidate,
+        actor,
+        window,
+        actorSimilarityLimit(rules, options.child),
+        rules,
+      );
       return { actorSimilarity, pitchSt: candidate.pitchSt, rejected };
     }),
   };

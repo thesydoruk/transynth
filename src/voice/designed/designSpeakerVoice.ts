@@ -30,6 +30,7 @@ import {
   type VoiceDesign,
 } from './designStore';
 import {
+  actorSimilarityLimit,
   DESIGN_PICK_RULES,
   mergeVoiceProfiles,
   describesChild,
@@ -294,7 +295,7 @@ export const designSpeakerVoice = async (
     }
     throw new Error(
       `None of ${samples.length} samples is far enough from the actor ` +
-        `(similarity at most ${rules.maxActorSimilarity}, pitch at least ${rules.minPitchGapSt} st away` +
+        `(similarity at most ${actorSimilarityLimit(rules, child)}, pitch at least ${rules.minPitchGapSt} st away` +
         `${child ? ', in the child range' : sex ? `, in the ${sex} range` : ''}); try another description` +
         (verdicts ? ` (${verdicts})` : ''),
     );
