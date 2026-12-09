@@ -38,6 +38,13 @@ export const VIDEO_ASSET_STATUSES: readonly VideoAssetStatus[] = [
   'error',
 ];
 
+/** A job holds the asset: no other may start on it. */
+export const VIDEO_BUSY_STATUSES: ReadonlySet<VideoAssetStatus> = new Set([
+  'separating',
+  'dubbing',
+  'packing',
+]);
+
 export type VideoAssetRow = {
   id: number;
   /** The mod the video file belongs to. */

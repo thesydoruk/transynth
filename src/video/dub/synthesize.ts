@@ -24,6 +24,10 @@ import { pickSegmentReferences } from './references';
 export const takeVersionOf = (seg: VideoSegmentRow, text: string): string =>
   sha1Hex(`${text}|${seg.start_s.toFixed(3)}|${seg.end_s.toFixed(3)}|${seg.speaker ?? ''}`);
 
+/** No take yet, or one made for other text, timing or speaker. */
+export const takeIsStale = (seg: VideoSegmentRow, text: string): boolean =>
+  !seg.take_rel_path || seg.take_version !== takeVersionOf(seg, text);
+
 /** The text Fish Speech should say for a segment, or null when there is nothing to say. */
 export const takeTextOf = (seg: VideoSegmentRow): string | null => {
   if (!seg.translation || seg.translation_status === 'deleted') return null;

@@ -26,7 +26,7 @@ import {
 import { getVideoAsset, setVideoAssetStatus } from '../db';
 import { listVideoSegments, setSegmentFit, type VideoSegmentRow } from '../segments';
 import { measureLoudness, mixDubTrack, runFfmpeg, stretchTake, type FfmpegRunner } from './ffmpeg';
-import { synthesizeSegmentTake, takeTextOf, takeVersionOf } from './synthesize';
+import { synthesizeSegmentTake, takeIsStale, takeTextOf } from './synthesize';
 import { decideFit, planSlots } from './timeline';
 
 export type DubScope = { kind: 'all' } | { kind: 'changed' } | { kind: 'segment'; idx: number };
@@ -70,7 +70,7 @@ export type DubVideoOutcome = {
 const needsTake = (seg: VideoSegmentRow, text: string, scope: DubScope): boolean => {
   if (scope.kind === 'segment') return seg.idx === scope.idx;
   if (scope.kind === 'all') return true;
-  return !seg.take_rel_path || seg.take_version !== takeVersionOf(seg, text);
+  return takeIsStale(seg, text);
 };
 
 export const dubVideo = async (db: Tx, opts: DubVideoOptions): Promise<DubVideoOutcome> => {

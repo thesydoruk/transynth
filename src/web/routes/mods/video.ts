@@ -26,16 +26,13 @@ import { getVideoAssetOfMod, listVideoAssets } from '../../../video/db';
 import { ingestVideoFile } from '../../../video/ingest';
 import { ensureVideoSchema } from '../../../video/schema';
 import { countVideoPhrases, type VideoPhraseCounts } from '../../../video/segments';
-import { VIDEO_AUDIO_KINDS, type VideoAudioKind } from '../../../video/types';
+import { VIDEO_AUDIO_KINDS, VIDEO_BUSY_STATUSES, type VideoAudioKind } from '../../../video/types';
 import { mediaKindOf } from '../../../video/soundMedia';
 import { VIDEO_SIGNATURE } from '../../../video/videoRecords';
 import { parseRouteId } from '../parseRouteId';
 
 /** The hosts the media tab shows a light for: separation, ASR, TTS, the Bink mixer. */
 const VIDEO_SERVICE_KINDS = ['separate', 'asr', 'tts', 'tools'] as const;
-
-/** A video in one of these is going through a job the list can show the progress of. */
-const BUSY_STATUSES = new Set(['separating', 'dubbing', 'packing']);
 
 const NO_PHRASES: VideoPhraseCounts = { total: 0, translated: 0, takes: 0, overrun: 0 };
 
@@ -101,7 +98,7 @@ export const registerModVideoRoutes = async (app: FastifyInstance, db: Tx) => {
         countVideoPhrases(db, modId, tgtLang),
       ]);
       // Redis is asked only while a video is busy: an idle list never opens a queue connection.
-      const jobs = assets.some((asset) => BUSY_STATUSES.has(asset.status))
+      const jobs = assets.some((asset) => VIDEO_BUSY_STATUSES.has(asset.status))
         ? await runningVideoJobs(modId)
         : new Map<number, VideoJob>();
       return {
