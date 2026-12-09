@@ -8,7 +8,9 @@
  * eligible ones the winner is the one least like the voices already taken.
  *
  * The numbers are the rules of the 2026-12-02 pilot (five Fallout 4 voices,
- * judged by ear). Pitch is in semitones above 55 Hz.
+ * judged by ear). Pitch is in semitones above 55 Hz. A child's voice has its
+ * own window: the model makes children far higher than an adult of either sex
+ * (31–37 st for a girl of ten, 2026-12-09), so the sex windows would reject them all.
  */
 
 export type VoiceSex = 'male' | 'female';
@@ -20,12 +22,27 @@ export type DesignPickRules = {
   minPitchGapSt: number;
   /** Pitch a voice of each sex must stay in: outside it the voice reads as the other sex. */
   pitchWindowSt: Record<VoiceSex, readonly [number, number]>;
+  /** Pitch a child's voice must stay in, whatever the sex. */
+  childPitchWindowSt: readonly [number, number];
 };
 
 export const DESIGN_PICK_RULES: DesignPickRules = {
   maxActorSimilarity: 0.25,
   minPitchGapSt: 2,
   pitchWindowSt: { male: [7, 19], female: [20, 31] },
+  childPitchWindowSt: [24, 40],
+};
+
+/** Ages up to this are children: the prompt format's treble range. */
+export const CHILD_MAX_AGE = 13;
+
+/**
+ * Whether a description is of a child, read from the age it opens with
+ * ("Female, 10 years old, treble range, …"). A description without one is not.
+ */
+export const describesChild = (instruct: string): boolean => {
+  const age = /^\s*(?:male|female)\s*,\s*(\d{1,3})\s+years?\s+old(?![a-z])/i.exec(instruct)?.[1];
+  return age != null && Number(age) <= CHILD_MAX_AGE;
 };
 
 export type VoiceProfile = { embedding: readonly number[]; pitchSt: number | null };
@@ -85,13 +102,19 @@ export const pickDesign = <T>(
   actor: VoiceProfile,
   options: {
     sex: VoiceSex | null;
+    /** A child's voice: judged by the child window instead of the sex one. */
+    child?: boolean;
     /** Voices other speakers of the same sex already have. */
     taken?: readonly VoiceProfile[];
     rules?: DesignPickRules;
   },
 ): DesignPick<T> | null => {
   const rules = options.rules ?? DESIGN_PICK_RULES;
-  const window = options.sex ? rules.pitchWindowSt[options.sex] : null;
+  const window = options.child
+    ? rules.childPitchWindowSt
+    : options.sex
+      ? rules.pitchWindowSt[options.sex]
+      : null;
   let best: DesignPick<T> | null = null;
   for (const candidate of candidates) {
     const actorSimilarity = voiceSimilarity(candidate.embedding, actor.embedding);

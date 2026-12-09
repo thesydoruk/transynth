@@ -31,6 +31,7 @@ import {
 import {
   DESIGN_PICK_RULES,
   mergeVoiceProfiles,
+  describesChild,
   pickDesign,
   type DesignCandidate,
   type DesignPickRules,
@@ -228,6 +229,7 @@ export const designSpeakerVoice = async (
         : actor.profile.pitchSt > SEX_PITCH_BOUNDARY_ST
           ? 'female'
           : 'male');
+    const child = describesChild(instruct);
     const taken = [...(await findAssignedVoiceDesigns(db, actor.game)).values()]
       .filter((other) => other.speakerKey !== speakerKey && other.design.embedding)
       .map((other) => ({ embedding: other.design.embedding!, pitchSt: other.design.pitchSt }));
@@ -237,7 +239,7 @@ export const designSpeakerVoice = async (
       if (options.shouldCancel?.()) throw new Error('Cancelled');
       options.onProgress?.(round, total);
       samples.push(...(await makeSamples(options, SAMPLES_PER_ROUND)));
-      const pick = pickDesign(samples, actor.profile, { sex, taken, rules });
+      const pick = pickDesign(samples, actor.profile, { sex, child, taken, rules });
       if (!pick) continue;
 
       const { sample, measured } = pick.value;
@@ -274,7 +276,7 @@ export const designSpeakerVoice = async (
     throw new Error(
       `None of ${samples.length} samples is far enough from the actor ` +
         `(similarity at most ${rules.maxActorSimilarity}, pitch at least ${rules.minPitchGapSt} st away` +
-        `${sex ? `, in the ${sex} range` : ''}); try another description`,
+        `${child ? ', in the child range' : sex ? `, in the ${sex} range` : ''}); try another description`,
     );
   } finally {
     fs.rmSync(workDir, { recursive: true, force: true });

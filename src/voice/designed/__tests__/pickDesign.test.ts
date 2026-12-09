@@ -1,6 +1,12 @@
 import { describe, expect, it } from '@jest/globals';
 import { voiceConversionVersion } from '../convertedClips';
-import { mergeVoiceProfiles, pickDesign, voiceSimilarity, type VoiceProfile } from '../pickDesign';
+import {
+  describesChild,
+  mergeVoiceProfiles,
+  pickDesign,
+  voiceSimilarity,
+  type VoiceProfile,
+} from '../pickDesign';
 
 /** A unit vector in the plane at this angle: the cosine of two is the cosine of the angle between. */
 const at = (degrees: number, pitchSt: number | null = 12): VoiceProfile => {
@@ -65,15 +71,34 @@ describe('pickDesign', () => {
     expect(pickDesign([low, high], actor, { sex: 'male' })?.value).toBe('large gap');
   });
 
+  it('judges a child by the child window, whatever the sex', () => {
+    const girl = candidate('girl', 80, 35);
+    expect(pickDesign([girl], actor, { sex: 'female' })).toBeNull();
+    expect(pickDesign([girl], actor, { sex: 'female', child: true })?.value).toBe('girl');
+    expect(pickDesign([girl], actor, { sex: 'male', child: true })?.value).toBe('girl');
+    expect(pickDesign([candidate('man', 80, 16)], actor, { sex: 'male', child: true })).toBeNull();
+  });
+
   it('follows the rules it is given', () => {
     const rules = {
       maxActorSimilarity: 0.6,
       minPitchGapSt: 0,
       pitchWindowSt: { male: [0, 40], female: [0, 40] } as const,
+      childPitchWindowSt: [0, 40] as const,
     };
     expect(pickDesign([candidate('alike', 60, 12)], actor, { sex: 'male', rules })?.value).toBe(
       'alike',
     );
+  });
+});
+
+describe('describesChild', () => {
+  it('reads the age the description opens with', () => {
+    expect(describesChild('Female, 10 years old, treble range, bright')).toBe(true);
+    expect(describesChild('Male, 13 years old, treble range')).toBe(true);
+    expect(describesChild('Male, 14 years old, tenor range')).toBe(false);
+    expect(describesChild('Female, 32 years old, alto range')).toBe(false);
+    expect(describesChild('A spunky girl of about ten')).toBe(false);
   });
 });
 
