@@ -4,7 +4,10 @@ import path from 'node:path';
 import type { Tx } from '../../db';
 import '../../games';
 import { referenceVoiceTakePath } from '../../modStorage';
-import { pruneSkippedReferenceVoiceTakes } from '../pruneReferenceVoiceTakes';
+import {
+  pruneListedReferenceVoiceTakes,
+  pruneSkippedReferenceVoiceTakes,
+} from '../pruneReferenceVoiceTakes';
 
 // A language no real store has, so the test owns every file it touches.
 const LANG = `zz${process.pid}`;
@@ -101,5 +104,68 @@ describe('pruneSkippedReferenceVoiceTakes', () => {
     const deletes: unknown[][] = [];
     const result = await pruneSkippedReferenceVoiceTakes(fakeDb(deletes), LANG, { apply: true });
     expect(result).toMatchObject({ rowsRemoved: 2, filesRemoved: 0 });
+  });
+});
+
+describe('pruneListedReferenceVoiceTakes', () => {
+  const MARKED = row('4', '*sigh* Fine.', '*зітхає* Гаразд.');
+  const stored = [SPEECH, MARKED, BARK];
+  const list = {
+    texts: new Set(['Привіт.', 'Гаразд.', 'Не-а.']),
+    madeBefore: new Date('2026-11-29T21:30:00Z'),
+  };
+  const written: string[] = [];
+
+  const listedDb = (selects: unknown[][], deletes: unknown[][]): Tx =>
+    ({
+      query: async (sql: string, params: unknown[] = []) => {
+        if (sql.startsWith('DELETE')) {
+          deletes.push(params);
+          return { rows: [], rowCount: 1 };
+        }
+        selects.push([sql, params]);
+        return { rows: stored };
+      },
+    }) as unknown as Tx;
+
+  afterEach(() => {
+    for (const file of written.splice(0)) {
+      fs.rmSync(path.dirname(path.dirname(file)), { recursive: true, force: true });
+    }
+  });
+
+  it('asks only for rows stored before the moment and only counts on a dry run', async () => {
+    const selects: unknown[][] = [];
+    const deletes: unknown[][] = [];
+    const result = await pruneListedReferenceVoiceTakes(listedDb(selects, deletes), LANG, list);
+
+    expect(selects).toHaveLength(1);
+    expect(selects[0]![0]).toMatch(/updated_at < \$2/);
+    expect(selects[0]![1]).toEqual([LANG, '2026-11-29T21:30:00.000Z']);
+    // The bark is on the list, but TTS does not speak it: that is the other rule's row.
+    expect(result).toMatchObject({ judged: 3, rows: 2, byReason: { listed: 2 }, rowsRemoved: 0 });
+    expect(deletes).toEqual([]);
+  });
+
+  it('removes the rows and files of listed texts', async () => {
+    for (const item of stored) {
+      const file = pathOf(item);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, 'x');
+      written.push(file);
+    }
+    const deletes: unknown[][] = [];
+    const result = await pruneListedReferenceVoiceTakes(listedDb([], deletes), LANG, list, {
+      apply: true,
+    });
+
+    expect(result).toMatchObject({ rows: 2, rowsRemoved: 2, filesRemoved: 2 });
+    expect(fs.existsSync(pathOf(SPEECH))).toBe(false);
+    expect(fs.existsSync(pathOf(MARKED))).toBe(false);
+    expect(fs.existsSync(pathOf(BARK))).toBe(true);
+    expect(deletes).toEqual([
+      ['fo4', LANG, SPEECH.source_sha1, VERSION],
+      ['fo4', LANG, MARKED.source_sha1, VERSION],
+    ]);
   });
 });
