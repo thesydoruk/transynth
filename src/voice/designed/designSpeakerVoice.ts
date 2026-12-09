@@ -3,7 +3,7 @@
  *
  * The speaker's original takes are measured first (speaker embedding, pitch),
  * so the new voice can be shown to differ from the actor. Only separated takes
- * count (their clean voice is what is measured); a speaker with too few of them
+ * count (their clean voice is what is measured); a speaker with none of them
  * is skipped, not failed, and gets a voice once more of the mod is separated. Then the voice-design
  * service makes several samples from the description — every sample is another
  * voice — and the pick rules (`pickDesign`) choose one. When none passes, more
@@ -57,8 +57,12 @@ export const DESIGN_SAMPLE_TEXT =
 
 /** Original takes measured to learn the actor's voice. */
 const ACTOR_CLIPS = 8;
-/** Fewer separated takes than this and the speaker is skipped. */
-export const MIN_SEPARATED_TAKES = 3;
+/**
+ * Fewer separated takes than this and the speaker is skipped. The actor is only
+ * compared against, so one take is enough; a speaker with none has no spoken line
+ * to dub either.
+ */
+export const MIN_SEPARATED_TAKES = 1;
 const SAMPLES_PER_ROUND = 8;
 const MAX_ROUNDS = 3;
 /** Above this median pitch (semitones over 55 Hz) an unlabelled speaker is taken for a woman. */
