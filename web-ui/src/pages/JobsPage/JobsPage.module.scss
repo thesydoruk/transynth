@@ -1,0 +1,204 @@
+/* ── JobsPage — SCSS Module ──────────────────────────────────────────────── */
+
+.page {
+  padding: 24px 32px;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.toolbar {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.filterLabel {
+  color: var(--text-dim);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.select {
+  background: var(--bg-input);
+  color: var(--text);
+  border: 1px solid var(--border-input);
+  border-radius: 4px;
+  padding: 5px 8px;
+  font-size: 13px;
+}
+
+.total {
+  margin-left: auto;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.center {
+  padding: 32px;
+  text-align: center;
+  color: var(--text-dim);
+}
+
+.error {
+  color: var(--danger);
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+/* ── Table ───────────────────────────────────────────────────────────── */
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.th {
+  text-align: left;
+  color: var(--text-dim);
+  font-size: 11px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-light);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.thId {
+  composes: th;
+  width: 70px;
+}
+
+.thStatus {
+  composes: th;
+  width: 22%;
+}
+
+.thTime {
+  composes: th;
+  width: 120px;
+}
+
+.thActions {
+  composes: th;
+  width: 90px;
+}
+
+.tr {
+  border-bottom: 1px solid var(--bg-card);
+}
+
+.td {
+  padding: 8px;
+  vertical-align: top;
+  color: var(--text);
+  font-size: 13px;
+  word-break: break-word;
+}
+
+.tdId {
+  composes: td;
+  color: var(--text-faint);
+  font-family: monospace;
+}
+
+.tdTime {
+  composes: td;
+  color: var(--text-dim);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.tdActions {
+  composes: td;
+  text-align: right;
+}
+
+.sub {
+  color: var(--text-faint);
+  font-size: 11px;
+  font-family: monospace;
+  margin-top: 2px;
+}
+
+.dim {
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.link {
+  color: var(--accent);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.errorText {
+  color: var(--danger);
+  font-size: 11px;
+  margin-top: 4px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ── Status pill ─────────────────────────────────────────────────────── */
+
+.pill {
+  display: inline-block;
+  border-radius: 10px;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-bright);
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+}
+
+.pill_running,
+.pill_stopping {
+  border-color: var(--info);
+  color: var(--info);
+}
+
+.pill_queued {
+  color: var(--text-dim);
+}
+
+.pill_completed {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.pill_failed,
+.pill_interrupted {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.pill_cancelled {
+  border-color: var(--warning);
+  color: var(--warning);
+}
+
+/* ── Progress bar ────────────────────────────────────────────────────── */
+
+.bar {
+  height: 4px;
+  background: var(--bg-card);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+
+.barFill {
+  height: 100%;
+  background: var(--accent);
+}

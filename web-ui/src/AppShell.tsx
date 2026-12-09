@@ -9,6 +9,7 @@ import {
   GamesPage,
   GlossaryPage,
   INNRPage,
+  JobsPage,
   ModEditorPage,
   ModsPage,
   NotFoundPage,
@@ -59,6 +60,7 @@ export const AppShell = () => {
             <Route path="reference" element={<ReferencePage />} />
             <Route path="glossary" element={<GlossaryPage />} />
             <Route path="vortex" element={<VortexPage />} />
+            <Route path="jobs" element={<JobsPage />} />
           </Route>
           <Route path={routePatterns.modsList} element={<ModsRedirect />} />
           <Route path={routePatterns.mod} element={<ModEditorPage />} />

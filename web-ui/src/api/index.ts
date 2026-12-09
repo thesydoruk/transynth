@@ -45,6 +45,7 @@ import { vortexEndpoints } from './endpoints/vortex';
 import { videoEndpoints } from './endpoints/video';
 import { servicesEndpoints } from './endpoints/services';
 import { fleetEndpoints } from './endpoints/fleet';
+import { gameJobsEndpoints } from './endpoints/gameJobs';
 
 export const api = {
   mods: modsEndpoints,
@@ -82,4 +83,5 @@ export const api = {
   video: videoEndpoints,
   services: servicesEndpoints,
   fleet: fleetEndpoints,
+  gameJobs: gameJobsEndpoints,
 };

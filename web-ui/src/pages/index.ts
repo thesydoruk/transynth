@@ -6,6 +6,7 @@ export { GameModsPage } from './GameModsPage';
 export { GamesPage } from './GamesPage';
 export { GlossaryPage } from './GlossaryPage';
 export { INNRPage } from './INNRPage';
+export { JobsPage } from './JobsPage';
 export { ModEditorPage } from './ModEditorPage';
 export { ModsPage } from './ModsPage';
 export { NotFoundPage } from './NotFoundPage';

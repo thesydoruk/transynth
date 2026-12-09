@@ -13,6 +13,7 @@ describe('routes', () => {
       '/games/fo4/reference',
       '/games/fo4/glossary',
       '/games/fo4/vortex',
+      '/games/fo4/jobs',
     ]);
   });
 

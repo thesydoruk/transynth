@@ -63,6 +63,7 @@ describe('GameLayout', () => {
       'Reference12',
       'Glossary',
       'Vortex',
+      'Jobs',
     ]);
     expect(screen.getByRole('link', { name: 'Glossary' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Mods' })).not.toHaveAttribute('aria-current');

@@ -26,3 +26,4 @@ export * from './voiceEffortAnalysis';
 export * from './designedVoices';
 export * from './voiceStems';
 export * from './voiceSoundEvents';
+export * from './gameJobs';

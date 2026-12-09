@@ -215,7 +215,8 @@
       "diff": "Diff",
       "reference": "Reference",
       "vortex": "Vortex",
-      "glossary": "Glossary"
+      "glossary": "Glossary",
+      "jobs": "Jobs"
     },
     "crumbsLabel": "Where you are",
     "crumbGames": "Games"
@@ -1909,5 +1910,69 @@
     "title": "Page not found",
     "body": "This address is not a route in Transynth.",
     "games": "Back to games"
+  },
+  "jobsPage": {
+    "title": "Jobs",
+    "description": "Every job of this game's mods: running, queued, failed, stopped and done in the last day.",
+    "statusFilter": "Status",
+    "kindFilter": "Kind",
+    "summary_one": "{{count}} job · {{live}} active",
+    "summary_other": "{{count}} jobs · {{live}} active",
+    "empty": "No jobs for this game in the last day.",
+    "noMatch": "No jobs match the filters.",
+    "wholeGame": "Whole game",
+    "progress": "{{done}} / {{total}} ({{pct}}%)",
+    "stop": "Stop",
+    "stopTitle": "Stop job #{{id}}?",
+    "stopMessage": "{{kind}} for {{mod}} stops. What it already saved stays.",
+    "filters": {
+      "all": "All",
+      "live": "Active (running or queued)",
+      "running": "Running",
+      "queued": "Queued",
+      "failed": "Failed",
+      "cancelled": "Stopped",
+      "completed": "Done"
+    },
+    "status": {
+      "queued": "Queued",
+      "running": "Running",
+      "stopping": "Stopping…",
+      "completed": "Done",
+      "failed": "Failed",
+      "cancelled": "Stopped",
+      "interrupted": "Interrupted"
+    },
+    "cols": {
+      "id": "Job",
+      "kind": "Kind",
+      "mod": "Mod · speaker",
+      "status": "Status",
+      "progress": "Progress",
+      "started": "Started",
+      "finished": "Ended"
+    },
+    "kinds": {
+      "llm-translate": "AI translation",
+      "tm-apply": "Translation memory",
+      "llm-verify": "AI review",
+      "skip-detect": "Skip detection",
+      "gender-detect": "Gender detection",
+      "voice-generate": "Voice synthesis",
+      "voice-effort": "Vocal effort analysis",
+      "voice-convert": "Voice conversion",
+      "voice-separate": "Voice separation",
+      "voice-design": "Voice design",
+      "voice-match-effect": "Effect matching",
+      "batch-translate": "Batch translation",
+      "apply-imported": "Apply imported",
+      "mod-import": "Import",
+      "langpack-export": "Langpack export",
+      "vortex-sync": "Vortex sync",
+      "video-separate": "Video separation",
+      "video-dub": "Video dub",
+      "video-pack": "Video pack",
+      "video-preview": "Video preview"
+    }
   }
 }

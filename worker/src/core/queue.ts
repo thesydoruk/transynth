@@ -121,6 +121,45 @@ export const listActiveJobs = async (
   return batches.flat().filter((job): job is Job<JobData> => job != null);
 };
 
+/** Every state a job can be listed in, unfinished first; BullMQ keeps finished ones a day. */
+const LISTED_STATES = [
+  'active',
+  'waiting',
+  'delayed',
+  'prioritized',
+  'paused',
+  'completed',
+  'failed',
+] as const;
+
+export type ListedQueueState = (typeof LISTED_STATES)[number];
+
+/**
+ * Jobs of every queue with the state they were listed in (one id once: the dedicated
+ * queues come first, as in `listUnfinishedJobs`). `perState` caps each state per queue.
+ */
+export const listQueueJobsWithState = async (
+  perState = 300,
+): Promise<Array<{ job: Job<JobData>; state: ListedQueueState }>> => {
+  const batches = await Promise.all(
+    ALL_QUEUE_NAMES.flatMap((name) =>
+      LISTED_STATES.map(async (state) => {
+        const jobs = await getQueueByName(name).getJobs([state], 0, perState - 1);
+        return jobs.map((job) => ({ job, state }));
+      }),
+    ),
+  );
+  const seen = new Set<string>();
+  const listed: Array<{ job: Job<JobData>; state: ListedQueueState }> = [];
+  for (const entry of batches.flat()) {
+    const id = entry.job?.id;
+    if (id == null || seen.has(id)) continue;
+    seen.add(id);
+    listed.push(entry);
+  }
+  return listed;
+};
+
 export const findUnfinishedJobForMod = async (
   kinds: readonly JobKind[],
   modId: number,

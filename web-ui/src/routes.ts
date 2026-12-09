@@ -25,6 +25,7 @@ export const GAME_SECTIONS = [
   'reference',
   'glossary',
   'vortex',
+  'jobs',
 ] as const;
 
 export type GameSection = (typeof GAME_SECTIONS)[number];

@@ -219,7 +219,8 @@
       "diff": "Порівняння",
       "reference": "Еталон",
       "vortex": "Vortex",
-      "glossary": "Глосарій"
+      "glossary": "Глосарій",
+      "jobs": "Завдання"
     },
     "crumbsLabel": "Де ви зараз",
     "crumbGames": "Ігри"
@@ -1917,5 +1918,71 @@
     "title": "Сторінку не знайдено",
     "body": "Ця адреса не є маршрутом Transynth.",
     "games": "До списку ігор"
+  },
+  "jobsPage": {
+    "title": "Завдання",
+    "description": "Усі завдання модів цієї гри: ті, що йдуть, у черзі, з помилкою, зупинені й завершені за останню добу.",
+    "statusFilter": "Стан",
+    "kindFilter": "Тип",
+    "summary_one": "{{count}} завдання · активних {{live}}",
+    "summary_few": "{{count}} завдання · активних {{live}}",
+    "summary_many": "{{count}} завдань · активних {{live}}",
+    "summary_other": "{{count}} завдання · активних {{live}}",
+    "empty": "За останню добу в цієї гри завдань не було.",
+    "noMatch": "Жодне завдання не відповідає фільтрам.",
+    "wholeGame": "Уся гра",
+    "progress": "{{done}} / {{total}} ({{pct}}%)",
+    "stop": "Зупинити",
+    "stopTitle": "Зупинити завдання #{{id}}?",
+    "stopMessage": "«{{kind}}» для {{mod}} зупиниться. Уже збережене лишиться.",
+    "filters": {
+      "all": "Усі",
+      "live": "Активні (йдуть або в черзі)",
+      "running": "Йдуть",
+      "queued": "У черзі",
+      "failed": "З помилкою",
+      "cancelled": "Зупинені",
+      "completed": "Завершені"
+    },
+    "status": {
+      "queued": "У черзі",
+      "running": "Йде",
+      "stopping": "Зупиняється…",
+      "completed": "Завершено",
+      "failed": "Помилка",
+      "cancelled": "Зупинено",
+      "interrupted": "Перервано"
+    },
+    "cols": {
+      "id": "Завдання",
+      "kind": "Тип",
+      "mod": "Мод · персонаж",
+      "status": "Стан",
+      "progress": "Поступ",
+      "started": "Почато",
+      "finished": "Закінчено"
+    },
+    "kinds": {
+      "llm-translate": "ШІ-переклад",
+      "tm-apply": "Пам’ять перекладів",
+      "llm-verify": "ШІ-перевірка",
+      "skip-detect": "Пошук службових рядків",
+      "gender-detect": "Визначення роду",
+      "voice-generate": "Озвучення",
+      "voice-effort": "Аналіз голосової напруги",
+      "voice-convert": "Перетворення голосу",
+      "voice-separate": "Відокремлення голосу",
+      "voice-design": "Створення голосу",
+      "voice-match-effect": "Підбір ефекту",
+      "batch-translate": "Пакетний переклад",
+      "apply-imported": "Застосування імпорту",
+      "mod-import": "Імпорт",
+      "langpack-export": "Експорт мовного пакета",
+      "vortex-sync": "Синхронізація Vortex",
+      "video-separate": "Розділення відео",
+      "video-dub": "Дубляж відео",
+      "video-pack": "Пакування відео",
+      "video-preview": "Перегляд відео"
+    }
   }
 }

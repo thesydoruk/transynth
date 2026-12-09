@@ -14,6 +14,7 @@ import type { JobSnapshot } from '../types';
 import { getSharedRedis } from './connection';
 
 const snapshotKey = (jobId: number): string => `transynth:job:${jobId}:snapshot`;
+const SNAPSHOT_KEY_PATTERN = 'transynth:job:*:snapshot';
 
 /** Keep only the last N rows of each array field (see JOB_SNAPSHOT_MAX_ROWS). */
 const capArrays = (data: Record<string, unknown>): Record<string, unknown> => {
@@ -92,6 +93,34 @@ export const writeJobSnapshot = async (snapshot: JobSnapshot): Promise<void> => 
   } catch (err) {
     logJobs.debug(`snapshot write failed: ${err instanceof Error ? err.message : String(err)}`);
   }
+};
+
+/**
+ * Every snapshot still in Redis (they expire after `jobSnapshotTtlSec`), so a job that
+ * left its queue — a queued job removed on Stop — can still be listed.
+ */
+export const listJobSnapshots = async (): Promise<JobSnapshot[]> => {
+  const redis = getSharedRedis();
+  const keys: string[] = [];
+  let cursor = '0';
+  do {
+    const [next, batch] = await redis.scan(cursor, 'MATCH', SNAPSHOT_KEY_PATTERN, 'COUNT', 500);
+    cursor = next;
+    keys.push(...batch);
+  } while (cursor !== '0');
+  const snapshots: JobSnapshot[] = [];
+  for (let i = 0; i < keys.length; i += 500) {
+    const values = await redis.mget(keys.slice(i, i + 500));
+    for (const raw of values) {
+      if (!raw) continue;
+      try {
+        snapshots.push(JSON.parse(raw) as JobSnapshot);
+      } catch {
+        /* a half-written key is skipped */
+      }
+    }
+  }
+  return snapshots;
 };
 
 export const readJobSnapshot = async (jobId: number): Promise<JobSnapshot | null> => {
