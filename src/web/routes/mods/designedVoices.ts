@@ -6,7 +6,8 @@
  *   POST   /api/mods/:id/designed-voices/design             make a voice for a speaker (job)
  *   POST   /api/mods/:id/designed-voices/upload             a person's own recording as a voice
  *   PUT    /api/mods/:id/designed-voices/assignment         give a speaker a voice, or none
- *   PUT    /api/mods/:id/designed-voices/effect             a speaker's effect, or none
+ *   PUT    /api/mods/:id/designed-voices/effect             a speaker's effect, or none;
+ *                                                            forgetMatched deletes the matched chain
  *   POST   /api/mods/:id/designed-voices/match-effect       match a speaker's effect to the originals (job)
  *   DELETE /api/mods/:id/designed-voices/:designId
  *   GET    /api/mods/:id/designed-voices/:designId/audio    the sample
@@ -207,7 +208,7 @@ export const registerDesignedVoiceRoutes = async (app: FastifyInstance, db: Tx) 
 
   app.put<{
     Params: { id: string };
-    Body: { speakerKey?: string; effect?: string | null };
+    Body: { speakerKey?: string; effect?: string | null; forgetMatched?: boolean };
   }>('/api/mods/:id/designed-voices/effect', async (req, reply) => {
     const mod = await loadMod(db, req.params.id);
     if ('error' in mod) return reply.code(mod.status).send({ error: mod.error });
@@ -219,7 +220,8 @@ export const registerDesignedVoiceRoutes = async (app: FastifyInstance, db: Tx) 
         .code(400)
         .send({ error: `Unknown effect; known: ${SPEAKER_EFFECT_IDS.join(', ')}` });
     }
-    if (!(await setVoiceDesignEffect(db, mod.game, speakerKey, effect))) {
+    const forgetMatched = req.body?.forgetMatched === true;
+    if (!(await setVoiceDesignEffect(db, mod.game, speakerKey, effect, { forgetMatched }))) {
       return reply.code(404).send({
         error:
           effect === 'matched'

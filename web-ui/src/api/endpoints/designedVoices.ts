@@ -45,11 +45,14 @@ export const designedVoicesEndpoints = {
       body: JSON.stringify({ speakerKey, designId }),
     }),
 
-  /** Put an effect over the speaker's takes, or none with `effect: null`. */
-  setEffect: (modId: number, speakerKey: string, effect: string | null) =>
+  /**
+   * Put an effect over the speaker's takes, or none with `effect: null`; with
+   * `forgetMatched` the chain matched to the originals is deleted as well.
+   */
+  setEffect: (modId: number, speakerKey: string, effect: string | null, forgetMatched = false) =>
     req<{ ok: true }>(`${base(modId)}/effect`, {
       method: 'PUT',
-      body: JSON.stringify({ speakerKey, effect }),
+      body: JSON.stringify({ speakerKey, effect, ...(forgetMatched ? { forgetMatched } : {}) }),
     }),
 
   /** Have voice-fx match the speaker's effect to the originals (job); it becomes the effect. */

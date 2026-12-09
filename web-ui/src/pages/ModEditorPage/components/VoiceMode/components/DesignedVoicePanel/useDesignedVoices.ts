@@ -7,6 +7,7 @@ import {
   type DesignedVoiceSex,
   type DesignedVoicesState,
 } from '../../../../../../api';
+import { lastConvert } from './lastConvertJob';
 
 export type SupportedDesignedVoices = Extract<DesignedVoicesState, { supported: true }>;
 
@@ -54,22 +55,22 @@ export const useDesignedVoiceJob = (
 };
 
 /**
- * What the panel does for one speaker: make or upload a voice, give or take one,
- * convert lines. A job started here is followed to its result; one that was
- * already running (a reload, another tab) is picked up from the state while it runs.
+ * What the panel does for one speaker: make or upload a voice, give, take or
+ * delete one, set or forget the effect, and follow the conversion of lines. A
+ * job started here is followed to its result; one that was already running (a
+ * reload, another tab, a voice menu) is picked up from the state while it runs.
  */
 export const useDesignedVoiceActions = (opts: {
   modId: number;
   speakerKey: string;
   state: SupportedDesignedVoices;
-  srcLang: string;
   targetLang: string;
 }) => {
-  const { modId, speakerKey, state, srcLang, targetLang } = opts;
+  const { modId, speakerKey, state, targetLang } = opts;
   const qc = useQueryClient();
   const key = speakerKey.toLowerCase();
   const [designJobs, setDesignJobs] = useState<Record<string, number>>({});
-  const [convertJobId, setConvertJobId] = useState<number | null>(null);
+  const [dismissedConvert, setDismissedConvert] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const running = (kind: DesignedVoiceJobKind, speaker?: string) =>
@@ -78,7 +79,11 @@ export const useDesignedVoiceActions = (opts: {
     )?.jobId ?? null;
 
   const designJob = useDesignedVoiceJob(modId, designJobs[key] ?? running('voice-design', key));
-  const convertJob = useDesignedVoiceJob(modId, convertJobId ?? running('voice-convert'));
+  const convertJobId = running('voice-convert') ?? lastConvert(modId);
+  const convertJob = useDesignedVoiceJob(
+    modId,
+    convertJobId !== dismissedConvert ? convertJobId : null,
+  );
 
   const reload = () => qc.invalidateQueries({ queryKey: designedVoicesKey(modId) });
   const onError = (err: unknown) => setError(err instanceof Error ? err.message : String(err));
@@ -107,18 +112,33 @@ export const useDesignedVoiceActions = (opts: {
     onSuccess: reload,
     onError,
   });
-  const convert = useMutation({
-    mutationFn: (input: { wholeMod: boolean; thenGenerate: boolean }) =>
-      api.designedVoices.convert(
+  /** Forget the matched chain; an effect that was the matched one goes off with it. */
+  const forgetEffect = useMutation({
+    mutationFn: () => {
+      const current = state.assignments[key]?.effect ?? null;
+      return api.designedVoices.setEffect(
         modId,
-        { ...(input.wholeMod ? {} : { speakerKey }), thenGenerate: input.thenGenerate },
-        srcLang,
-        targetLang,
-      ),
-    onSuccess: ({ jobId }) => {
-      setConvertJobId(jobId);
-      void reload();
+        speakerKey,
+        current === 'matched' ? null : current,
+        true,
+      );
     },
+    onSuccess: reload,
+    onError,
+  });
+  /**
+   * Take the voice from the speaker and delete it with its sample and converted
+   * clips; a voice another speaker still has is only taken from this one.
+   */
+  const deleteVoice = useMutation({
+    mutationFn: async (designId: number) => {
+      await api.designedVoices.assign(modId, speakerKey, null);
+      const shared = Object.entries(state.assignments).some(
+        ([other, assignment]) => other !== key && assignment.designId === designId,
+      );
+      if (!shared) await api.designedVoices.remove(modId, designId);
+    },
+    onSuccess: reload,
     onError,
   });
   const stopConvert = useMutation({
@@ -133,11 +153,12 @@ export const useDesignedVoiceActions = (opts: {
     upload,
     assign,
     setEffect,
-    convert,
+    forgetEffect,
+    deleteVoice,
     stopConvert,
     error,
     dismissError: () => setError(null),
     /** Forget a finished conversion's result line. */
-    dismissConvert: () => setConvertJobId(null),
+    dismissConvert: () => setDismissedConvert(convertJobId),
   };
 };

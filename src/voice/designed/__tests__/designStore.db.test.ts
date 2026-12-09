@@ -19,7 +19,10 @@ import {
   findAssignedVoiceDesigns,
   getVoiceDesign,
   listVoiceDesigns,
+  saveMatchedEffect,
+  setVoiceDesignEffect,
   unassignVoiceDesign,
+  type MatchedEffect,
 } from '../designStore';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'transynth-designed-voice-'));
@@ -153,5 +156,42 @@ describe('designed voice store', () => {
     expect(fs.existsSync(voice.absPath)).toBe(false);
     expect(fs.existsSync(clip)).toBe(false);
     expect(await countConvertedClips(db(), set)).toBe(0);
+  });
+
+  it('switches a matched effect on and off, and forgets the chain on request', async () => {
+    const voice = await design();
+    await assignVoiceDesign(db(), { game: GAME, speakerKey: 'Robot', designId: voice.id });
+    const matched: MatchedEffect = {
+      chain: [{ type: 'ring' }],
+      designId: voice.id,
+      distanceBefore: 0.4,
+      distanceAfter: 0.2,
+      blocks: { ring: 0.5 },
+      model: 'afx-rep',
+      fitter: 'cma-sparse-1',
+      options: {},
+      sources: [],
+      seconds: 1,
+      matchedAt: '2026-12-09T00:00:00Z',
+    };
+    const effectOf = async () => (await findAssignedVoiceDesigns(db(), GAME)).get('robot');
+
+    expect(await setVoiceDesignEffect(db(), GAME, 'Robot', 'matched')).toBe(false);
+    expect(await saveMatchedEffect(db(), GAME, 'Robot', matched, true)).toBe(true);
+    expect(await effectOf()).toMatchObject({
+      effect: 'matched',
+      matchedEffect: { designId: voice.id },
+    });
+
+    expect(await setVoiceDesignEffect(db(), GAME, 'Robot', null)).toBe(true);
+    expect(await effectOf()).toMatchObject({ effect: null, matchedEffect: { designId: voice.id } });
+
+    expect(
+      await setVoiceDesignEffect(db(), GAME, 'Robot', 'matched', { forgetMatched: true }),
+    ).toBe(false);
+    expect(
+      await setVoiceDesignEffect(db(), GAME, 'Robot', 'creature', { forgetMatched: true }),
+    ).toBe(true);
+    expect(await effectOf()).toMatchObject({ effect: 'creature', matchedEffect: null });
   });
 });

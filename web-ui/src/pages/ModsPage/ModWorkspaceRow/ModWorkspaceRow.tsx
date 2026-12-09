@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { CircularProgressButtonMenuItem } from '../../../components/CircularProgressButton';
 import type { Mod, ModContentKind, ModImportJob } from '../../../api';
 import { ProgressBar, StatusBadge } from '../../../components/StatusBadge';
 import { modProgress } from '../../../utils/modProgress';
@@ -54,7 +55,7 @@ export interface ModWorkspaceRowProps {
   onAiVoiceMissing?: () => void;
   onAiVoiceAll?: () => void;
   onAiVoiceLowSimilarity?: () => void;
-  onAiVoiceSeparate?: () => void;
+  aiVoiceMenuExtras?: CircularProgressButtonMenuItem[];
   onAiVoiceStop?: () => void;
   /** Set only for a game whose mods can be analyzed for vocal effort. */
   onAiVoiceAnalyzeEffort?: () => void;
@@ -93,7 +94,7 @@ export const ModWorkspaceRow = ({
   onAiVoiceMissing,
   onAiVoiceAll,
   onAiVoiceLowSimilarity,
-  onAiVoiceSeparate,
+  aiVoiceMenuExtras,
   onAiVoiceStop,
   onAiVoiceAnalyzeEffort,
   onAiVoiceEffortStop,
@@ -212,7 +213,7 @@ export const ModWorkspaceRow = ({
             onVoiceMissing={onAiVoiceMissing ?? (() => {})}
             onVoiceAll={onAiVoiceAll ?? (() => {})}
             onVoiceLowSimilarity={onAiVoiceLowSimilarity ?? (() => {})}
-            onVoiceSeparate={onAiVoiceSeparate}
+            voiceMenuExtras={aiVoiceMenuExtras}
             onVoiceStop={onAiVoiceStop ?? (() => {})}
             onVoiceAnalyzeEffort={onAiVoiceAnalyzeEffort}
             onVoiceEffortStop={onAiVoiceEffortStop}

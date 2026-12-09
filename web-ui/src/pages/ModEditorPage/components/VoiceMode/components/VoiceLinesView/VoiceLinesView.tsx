@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useTranslation } from 'react-i18next';
+import type { CircularProgressButtonMenuItem } from '../../../../../../components/CircularProgressButton';
 import type { VoiceEffortChoice, VoiceLinePreview } from '../../../../../../api';
 import type { ModAiJobEntry } from '../../../../../../modAiJobsStore';
 import { lineKey, type PlayKind } from '../../voiceLineKeys';
@@ -66,7 +67,7 @@ export interface VoiceLinesViewProps {
   onVoiceMissing: () => void;
   onVoiceAll: () => void;
   onVoiceLowSimilarity: () => void;
-  onVoiceSeparate?: () => void;
+  voiceMenuExtras?: CircularProgressButtonMenuItem[];
   onVoiceStop: () => void;
   synthesizingLines?: ReadonlySet<string>;
   flashedLines?: ReadonlySet<string>;
@@ -113,7 +114,7 @@ export const VoiceLinesView = ({
   onVoiceMissing,
   onVoiceAll,
   onVoiceLowSimilarity,
-  onVoiceSeparate,
+  voiceMenuExtras,
   onVoiceStop,
   synthesizingLines,
   flashedLines,
@@ -163,7 +164,7 @@ export const VoiceLinesView = ({
         onVoiceMissing={onVoiceMissing}
         onVoiceAll={onVoiceAll}
         onVoiceLowSimilarity={onVoiceLowSimilarity}
-        onVoiceSeparate={onVoiceSeparate}
+        voiceMenuExtras={voiceMenuExtras}
         onVoiceStop={onVoiceStop}
       />
       {voicePanel}

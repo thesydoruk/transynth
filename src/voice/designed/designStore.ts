@@ -275,19 +275,24 @@ export const unassignVoiceDesign = async (
 /**
  * Switch a speaker's effect on (`creature`, `matched`) or off (null). Only a
  * speaker with a voice has one, and `matched` only once a chain was matched;
- * false otherwise.
+ * false otherwise. With `forgetMatched` the matched chain is deleted too, so
+ * the effect cannot be `matched` then.
  */
 export const setVoiceDesignEffect = async (
   db: Tx,
   game: string | null | undefined,
   speakerKey: string,
   effect: SpeakerEffect | null,
+  options: { forgetMatched?: boolean } = {},
 ): Promise<boolean> => {
+  const forget = options.forgetMatched === true;
   const result = await db.query(
-    `UPDATE voice_design_assignments SET effect = $3
+    `UPDATE voice_design_assignments
+        SET effect = $3,
+            matched_effect = CASE WHEN $4::boolean THEN NULL ELSE matched_effect END
       WHERE game = $1 AND speaker_key = $2
-        AND ($3::text IS DISTINCT FROM 'matched' OR matched_effect IS NOT NULL)`,
-    [referenceGameKey(game), designSpeakerKey(speakerKey), effect],
+        AND ($3::text IS DISTINCT FROM 'matched' OR (matched_effect IS NOT NULL AND NOT $4::boolean))`,
+    [referenceGameKey(game), designSpeakerKey(speakerKey), effect, forget],
   );
   return (result.rowCount ?? 0) > 0;
 };

@@ -22,7 +22,7 @@ import { useVoiceLineSave } from './hooks/useVoiceLineSave';
 import { voiceLineHandlers } from './hooks/voiceLineHandlers';
 import { useVoiceLineView } from './hooks/useVoiceLineView';
 import { useVoiceNavigatorWidth } from './hooks/useVoiceNavigatorWidth';
-import { useStartVoiceSeparate } from '../../../../hooks/useStartVoiceSeparate';
+import { useSpeakerVoiceMenuExtras } from './hooks/useSpeakerVoiceMenuExtras';
 import { voiceStageViews } from './voiceStageViews';
 import { useVoicePlayback } from './hooks/useVoicePlayback';
 import { useSpeakerVoiceGenerate } from './hooks/useSpeakerVoiceGenerate';
@@ -118,8 +118,13 @@ export const VoiceMode = ({
     playback,
   });
   const stageViews = voiceStageViews({ modId, targetLang, designedVoice, playback });
-  const startSeparate = useStartVoiceSeparate();
-  const speakerKey = data.activeKey;
+  const voiceMenuExtras = useSpeakerVoiceMenuExtras({
+    modId,
+    speakerKey: data.activeKey,
+    srcLang,
+    targetLang,
+    designedItems: designedVoice.menuItems,
+  });
   const live = useVoiceLiveEvents({ modId, srcLang, targetLang });
   const actions = useVoiceActions({
     modId,
@@ -261,9 +266,7 @@ export const VoiceMode = ({
           onVoiceMissing={speakerVoice.startMissing}
           onVoiceAll={speakerVoice.startAll}
           onVoiceLowSimilarity={() => setResynthOpen(true)}
-          onVoiceSeparate={
-            speakerKey ? () => startSeparate(modId, srcLang, targetLang, speakerKey) : undefined
-          }
+          voiceMenuExtras={voiceMenuExtras}
           onVoiceStop={speakerVoice.stop}
           synthesizingLines={live.synthesizingLines}
           flashedLines={live.flashedLines}

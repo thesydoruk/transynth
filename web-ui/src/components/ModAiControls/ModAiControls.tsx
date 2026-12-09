@@ -27,8 +27,8 @@ export interface ModAiControlsProps {
   onVoiceMissing: () => void;
   onVoiceAll: () => void;
   onVoiceLowSimilarity: () => void;
-  /** Adds "Separate voice from background" for the whole mod to the voice menu. */
-  onVoiceSeparate?: () => void;
+  /** More voice menu items for the whole mod: separation, voice conversion. */
+  voiceMenuExtras?: CircularProgressButtonMenuItem[];
   onVoiceStop: () => void;
   /** The mod's vocal effort analysis; the voice slot shows it unless synthesis is running. */
   voiceEffort?: ModAiJobEntry;
@@ -188,7 +188,7 @@ export const ModAiControls = ({
   onVoiceMissing,
   onVoiceAll,
   onVoiceLowSimilarity,
-  onVoiceSeparate,
+  voiceMenuExtras = [],
   onVoiceStop,
   voiceEffort,
   onVoiceAnalyzeEffort,
@@ -215,7 +215,7 @@ export const ModAiControls = ({
     { label: t('modEditor.aiVoiceGenerateMissing'), onClick: onVoiceMissing },
     { label: t('modEditor.aiVoiceGenerateAll'), onClick: onVoiceAll },
     { label: t('modEditor.aiVoiceGenerateLowSimilarity'), onClick: onVoiceLowSimilarity },
-    ...(onVoiceSeparate ? [{ label: t('voice.separate.menu'), onClick: onVoiceSeparate }] : []),
+    ...voiceMenuExtras,
     ...(onVoiceAnalyzeEffort
       ? [{ label: t('modEditor.aiVoiceAnalyzeEffort'), onClick: onVoiceAnalyzeEffort }]
       : []),

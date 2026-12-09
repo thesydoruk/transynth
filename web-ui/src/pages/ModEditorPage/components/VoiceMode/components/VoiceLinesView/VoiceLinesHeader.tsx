@@ -35,8 +35,8 @@ export interface VoiceLinesHeaderProps {
   onVoiceMissing: () => void;
   onVoiceAll: () => void;
   onVoiceLowSimilarity: () => void;
-  /** Separate the speaker's original takes into voice and background. */
-  onVoiceSeparate?: () => void;
+  /** More voice menu items for the speaker: separation, voice conversion. */
+  voiceMenuExtras?: CircularProgressButtonMenuItem[];
   onVoiceStop: () => void;
 }
 
@@ -76,7 +76,7 @@ export const VoiceLinesHeader = ({
   onVoiceMissing,
   onVoiceAll,
   onVoiceLowSimilarity,
-  onVoiceSeparate,
+  voiceMenuExtras = [],
   onVoiceStop,
 }: VoiceLinesHeaderProps) => {
   const { t } = useTranslation();
@@ -96,7 +96,7 @@ export const VoiceLinesHeader = ({
     { label: t('modEditor.aiVoiceGenerateMissing'), onClick: onVoiceMissing },
     { label: t('modEditor.aiVoiceGenerateAll'), onClick: onVoiceAll },
     { label: t('modEditor.aiVoiceGenerateLowSimilarity'), onClick: onVoiceLowSimilarity },
-    ...(onVoiceSeparate ? [{ label: t('voice.separate.menu'), onClick: onVoiceSeparate }] : []),
+    ...voiceMenuExtras,
   ];
 
   let voiceStatus: string | null = null;

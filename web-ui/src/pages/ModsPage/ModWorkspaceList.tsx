@@ -99,7 +99,12 @@ export const ModWorkspaceList = ({ mods }: { mods: Mod[] }) => {
           toggleModAiVoice(mod.id, srcLang, targetLang, getModAiJob(mod.id, 'voice'), 'all')
         }
         onAiVoiceLowSimilarity={() => setResynthModId(mod.id)}
-        onAiVoiceSeparate={() => startSeparate(mod.id, srcLang, targetLang)}
+        aiVoiceMenuExtras={[
+          {
+            label: t('voice.separate.menu'),
+            onClick: () => startSeparate(mod.id, srcLang, targetLang),
+          },
+        ]}
         onAiVoiceStop={() => void stopModAiVoice(mod.id, getModAiJob(mod.id, 'voice').jobId)}
         onAiVoiceAnalyzeEffort={analyzesEffort ? () => void startModVoiceEffort(mod.id) : undefined}
         onAiVoiceEffortStop={() =>

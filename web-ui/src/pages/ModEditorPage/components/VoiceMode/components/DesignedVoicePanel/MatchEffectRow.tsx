@@ -14,7 +14,10 @@ import styles from './DesignedVoicePanel.module.scss';
  * hear intonation, so a robot's monotone is set by hand; a human voice on a
  * radio or behind a helmet gets no ring, comb or pitch change.
  */
-const MATCH_OPTIONS: Record<DesignedVoiceMatchKind, { blocks?: string[]; pitchRange?: number }> = {
+export const MATCH_OPTIONS: Record<
+  DesignedVoiceMatchKind,
+  { blocks?: string[]; pitchRange?: number }
+> = {
   auto: {},
   human: {
     blocks: ['band', 'peak', 'drive', 'crush', 'chorus', 'reverb', 'noise', 'compress', 'echo'],
@@ -23,25 +26,19 @@ const MATCH_OPTIONS: Record<DesignedVoiceMatchKind, { blocks?: string[]; pitchRa
 };
 
 /**
- * Match the speaker's effect to their original takes (voice-fx), and show the
- * chain that was matched. The speaker's lines must be converted first: the fit
- * compares originals with the same lines in the new voice.
+ * Match the speaker's effect to their original takes (voice-fx). The speaker's
+ * lines must be converted first: the fit compares originals with the same
+ * lines in the new voice. Started from the effect select.
  */
-export const MatchEffectRow = ({
-  modId,
-  speakerKey,
-  state,
-  targetLang,
-}: {
+export const useMatchEffect = (opts: {
   modId: number;
   speakerKey: string;
   state: SupportedDesignedVoices;
   targetLang: string;
 }) => {
-  const { t } = useTranslation();
+  const { modId, speakerKey, state, targetLang } = opts;
   const qc = useQueryClient();
   const key = speakerKey.toLowerCase();
-  const [kind, setKind] = useState<DesignedVoiceMatchKind>('auto');
   const [jobId, setJobId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const runningId =
@@ -50,7 +47,7 @@ export const MatchEffectRow = ({
     )?.jobId ?? null;
   const job = useDesignedVoiceJob(modId, jobId ?? runningId);
   const start = useMutation({
-    mutationFn: () =>
+    mutationFn: (kind: DesignedVoiceMatchKind) =>
       api.designedVoices.matchEffect(modId, { speakerKey, ...MATCH_OPTIONS[kind] }, targetLang),
     onSuccess: ({ jobId: id }) => {
       setError(null);
@@ -59,11 +56,30 @@ export const MatchEffectRow = ({
     },
     onError: (err) => setError(err instanceof Error ? err.message : String(err)),
   });
+  return {
+    job,
+    running: job?.status === 'running' || start.isPending,
+    start: (kind: DesignedVoiceMatchKind) => start.mutate(kind),
+    error,
+    dismissError: () => setError(null),
+  };
+};
 
-  const assignment = state.assignments[key];
+/** How the match goes, or the chain that was matched; nothing when there is neither. */
+export const MatchEffectStatus = ({
+  match,
+  state,
+  speakerKey,
+}: {
+  match: ReturnType<typeof useMatchEffect>;
+  state: SupportedDesignedVoices;
+  speakerKey: string;
+}) => {
+  const { t } = useTranslation();
+  const assignment = state.assignments[speakerKey.toLowerCase()];
   if (!assignment) return null;
+  const { job, running } = match;
   const matched = assignment.matchedEffect;
-  const running = job?.status === 'running' || start.isPending;
 
   let line: string | null = null;
   if (job?.status === 'running') {
@@ -84,32 +100,10 @@ export const MatchEffectRow = ({
       chain: matched.chain.map((step) => step.type).join(' → ') || t('voice.designed.matchedEmpty'),
     });
   }
+  if (!line && !match.error) return null;
 
   return (
     <div className={styles.row}>
-      <button
-        type="button"
-        className={styles.button}
-        disabled={running}
-        title={t('voice.designed.matchTitle')}
-        onClick={() => start.mutate()}
-      >
-        {t(matched ? 'voice.designed.matchAgain' : 'voice.designed.match')}
-      </button>
-      <select
-        className={styles.select}
-        value={kind}
-        disabled={running}
-        aria-label={t('voice.designed.matchKind')}
-        title={t('voice.designed.matchKind')}
-        onChange={(event) => setKind(event.target.value as DesignedVoiceMatchKind)}
-      >
-        {(Object.keys(MATCH_OPTIONS) as DesignedVoiceMatchKind[]).map((option) => (
-          <option key={option} value={option}>
-            {t(`voice.designed.matchKinds.${option}`)}
-          </option>
-        ))}
-      </select>
       {line && (
         <span
           className={job?.status === 'failed' ? styles.errorInline : styles.status}
@@ -121,9 +115,9 @@ export const MatchEffectRow = ({
             : ''}
         </span>
       )}
-      {error && (
-        <span className={styles.errorInline} role="alert" onClick={() => setError(null)}>
-          {error}
+      {match.error && (
+        <span className={styles.errorInline} role="alert" onClick={match.dismissError}>
+          {match.error}
         </span>
       )}
     </div>

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import type { CircularProgressButtonMenuItem } from '../../../../components/CircularProgressButton';
 import { ProgressBar } from '../../../../components/StatusBadge';
 import { Button } from '../../../../components/Button';
 import { DropdownButton } from '../../../../components/DropdownButton';
@@ -83,7 +84,7 @@ export interface EditorToolbarProps {
   onAiVoiceMissing: () => void;
   onAiVoiceAll: () => void;
   onAiVoiceLowSimilarity: () => void;
-  onAiVoiceSeparate?: () => void;
+  aiVoiceMenuExtras?: CircularProgressButtonMenuItem[];
   onAiVoiceStop: () => void;
 }
 
@@ -130,7 +131,7 @@ export const EditorToolbar = ({
   onAiVoiceMissing,
   onAiVoiceAll,
   onAiVoiceLowSimilarity,
-  onAiVoiceSeparate,
+  aiVoiceMenuExtras,
   onAiVoiceStop,
 }: EditorToolbarProps) => {
   const { t } = useTranslation();
@@ -169,7 +170,7 @@ export const EditorToolbar = ({
           onVoiceMissing={onAiVoiceMissing}
           onVoiceAll={onAiVoiceAll}
           onVoiceLowSimilarity={onAiVoiceLowSimilarity}
-          onVoiceSeparate={onAiVoiceSeparate}
+          voiceMenuExtras={aiVoiceMenuExtras}
           onVoiceStop={onAiVoiceStop}
           showGenderDetect={capabilities.actions.genderDetect}
           showVoice={capabilities.modes.includes('voice')}

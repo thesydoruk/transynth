@@ -8,7 +8,7 @@ import { toggleModAiVoice, stopModAiVoice } from '../../modAiVoiceRunner';
 import { startModAiSkipDetect, stopModAiSkipDetect } from '../../modAiSkipDetectRunner';
 import { toggleModAiGenderDetect, stopModAiGenderDetect } from '../../modAiGenderDetectRunner';
 import { VoiceResynthDialog } from '../../components/VoiceResynthDialog';
-import { useStartVoiceSeparate } from '../../hooks/useStartVoiceSeparate';
+import { useModVoiceMenuExtras } from './hooks/useModVoiceMenuExtras';
 import { EditorToolbar } from './components/EditorToolbar';
 import { DialogsMode } from './components/DialogsMode';
 import { VoiceMode } from './components/VoiceMode';
@@ -46,7 +46,7 @@ export const ModEditorPage = () => {
   } = useModEditorPage();
 
   const [resynthOpen, setResynthOpen] = useState(false);
-  const startSeparate = useStartVoiceSeparate();
+  const modVoiceMenu = useModVoiceMenuExtras(modId, filter.srcLang, filter.targetLang);
   const { mod, strings, stats, sigs, suggestions, qaIssues, history, isLoading } = editorQueries;
   const total = strings?.total ?? 0;
   const capabilities = useEditorCapabilities(mod?.game ?? gameId);
@@ -120,7 +120,7 @@ export const ModEditorPage = () => {
           toggleModAiVoice(modId, filter.srcLang, filter.targetLang, aiJobs.voice, 'all')
         }
         onAiVoiceLowSimilarity={() => setResynthOpen(true)}
-        onAiVoiceSeparate={() => startSeparate(modId, filter.srcLang, filter.targetLang)}
+        aiVoiceMenuExtras={modVoiceMenu}
         onAiVoiceStop={() => void stopModAiVoice(modId, aiJobs.voice.jobId)}
       />
       <VoiceResynthDialog
