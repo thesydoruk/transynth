@@ -13,7 +13,9 @@
  * (31–37 st for a girl of ten, 2026-12-09), so the sex windows would reject them all.
  * Children also get a looser similarity limit: ECAPA hears children's voices as
  * alike, so on 30 descriptions (ages 8–14, several timbres) no sample came below
- * 0.25 to its child actor (0.24–0.70, 2026-12-09).
+ * 0.25 to its child actor (0.24–0.70, 2026-12-09). The model also makes nearly one
+ * girl's voice whatever the description (samples 0.8 alike), so a girl's best sample
+ * sat at 0.31–0.47; 0.5 lets each child speaker through (the user's call, 2026-12-09).
  */
 
 export type VoiceSex = 'male' | 'female';
@@ -33,7 +35,7 @@ export type DesignPickRules = {
 
 export const DESIGN_PICK_RULES: DesignPickRules = {
   maxActorSimilarity: 0.25,
-  childMaxActorSimilarity: 0.4,
+  childMaxActorSimilarity: 0.5,
   minPitchGapSt: 2,
   pitchWindowSt: { male: [7, 19], female: [20, 31] },
   childPitchWindowSt: [24, 40],

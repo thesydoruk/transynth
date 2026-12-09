@@ -176,11 +176,11 @@ describe('summarizeDesignVerdicts', () => {
 });
 
 describe('the child similarity limit', () => {
-  // cos 66° ≈ 0.41, cos 68° ≈ 0.37: between the adult limit (0.25) and the child one (0.40).
+  // cos 58° ≈ 0.53, cos 62° ≈ 0.47: between the adult limit (0.25) and the child one (0.50).
   const child = at(0, 28);
   it('lets a child sample a little like its actor through, and still stops a close one', () => {
-    const near = candidate('near', 68, 34);
-    const tooNear = candidate('too-near', 66, 34);
+    const near = candidate('near', 62, 34);
+    const tooNear = candidate('too-near', 58, 34);
     expect(pickDesign([near], child, { sex: 'female', child: true })?.value).toBe('near');
     expect(pickDesign([tooNear], child, { sex: 'female', child: true })).toBeNull();
   });
@@ -188,7 +188,7 @@ describe('the child similarity limit', () => {
   it('keeps the adult limit for everyone else', () => {
     expect(pickDesign([candidate('near', 68, 25)], at(0, 22), { sex: 'female' })).toBeNull();
     expect(actorSimilarityLimit(DESIGN_PICK_RULES)).toBe(0.25);
-    expect(actorSimilarityLimit(DESIGN_PICK_RULES, true)).toBe(0.4);
+    expect(actorSimilarityLimit(DESIGN_PICK_RULES, true)).toBe(0.5);
   });
 
   it('judges the samples by the same limit', () => {
