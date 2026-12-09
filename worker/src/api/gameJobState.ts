@@ -27,6 +27,13 @@ export type DerivedJobState = {
 
 const IDLE = new Set(['waiting', 'wait', 'delayed', 'prioritized', 'paused', 'waiting-children']);
 
+/**
+ * BullMQ's reason for a job whose worker died (`maxStalledCount: 0`). It stays on the
+ * queue entry and is copied into the snapshot, so it still marks the job interrupted
+ * after the running snapshot has been rewritten to failed.
+ */
+const STALL_REASON = /stalled more than allowable limit/i;
+
 /** What the list says when the queue entry vanished under a running snapshot. */
 export const LOST_JOB_ERROR = 'The job left the queue while it was running';
 
@@ -54,13 +61,19 @@ export const deriveJobState = (opts: {
     if (snapshotStatus === 'running') {
       return { status: 'failed', interrupted: true, error: opts.snapshotError || LOST_JOB_ERROR };
     }
-    return plain(snapshotStatus);
+    const stalled = snapshotStatus === 'failed' && STALL_REASON.test(opts.snapshotError ?? '');
+    return stalled
+      ? { status: 'failed', interrupted: true, error: opts.snapshotError }
+      : plain(snapshotStatus);
   }
   if (IDLE.has(queueState)) return plain('queued');
   if (queueState === 'failed') {
     return {
       status: 'failed',
-      interrupted: snapshotStatus === 'running',
+      interrupted:
+        snapshotStatus === 'running' ||
+        STALL_REASON.test(opts.failedReason ?? '') ||
+        STALL_REASON.test(opts.snapshotError ?? ''),
       // A stall carries BullMQ's reason; the snapshot of a dead job has none.
       error: snapshotStatus === 'running' ? opts.failedReason || null : error,
     };

@@ -108,6 +108,19 @@ describe('listJobsFor', () => {
     );
   });
 
+  it('does not rewrite a stalled job whose snapshot already says failed', async () => {
+    const stall = 'job stalled more than allowable limit';
+    listQueueJobsWithState.mockResolvedValue([
+      { job: job(4, 7, { failedReason: stall }), state: 'failed' },
+    ]);
+    listJobSnapshots.mockResolvedValue([{ ...snap(4, 7, 'failed'), error: stall }]);
+
+    const [listed] = await listJobsFor(ofMod7);
+
+    expect(listed).toMatchObject({ status: 'failed', interrupted: true });
+    expect(writeJobSnapshot).not.toHaveBeenCalled();
+  });
+
   it('keeps a queued job removed on Stop from its snapshot', async () => {
     listQueueJobsWithState.mockResolvedValue([]);
     listJobSnapshots.mockResolvedValue([snap(5, 7, 'cancelled'), snap(6, 8, 'cancelled')]);

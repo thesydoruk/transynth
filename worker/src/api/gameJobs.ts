@@ -83,7 +83,10 @@ export const listJobsFor = async (belongs: JobOwnerFilter, limit = 500): Promise
       failedReason: job.failedReason || null,
     });
     if (!derived) return;
-    if (derived.interrupted && snapshot) await failSnapshot(snapshot, derived.error);
+    // Only a snapshot still saying running is rewritten; one already failed stays as is.
+    if (derived.interrupted && snapshot?.status === 'running') {
+      await failSnapshot(snapshot, derived.error);
+    }
     jobs.push({
       jobId,
       kind: job.data.kind,

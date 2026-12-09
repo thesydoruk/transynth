@@ -31,6 +31,27 @@ describe('deriveJobState', () => {
     });
   });
 
+  it('still marks it interrupted after its snapshot was rewritten to failed', () => {
+    const stall = 'job stalled more than allowable limit';
+    expect(
+      deriveJobState({
+        ...base,
+        queueState: 'failed',
+        snapshotStatus: 'failed',
+        snapshotError: stall,
+        failedReason: stall,
+      }),
+    ).toEqual({ status: 'failed', interrupted: true, error: stall });
+    expect(
+      deriveJobState({
+        ...base,
+        queueState: null,
+        snapshotStatus: 'failed',
+        snapshotError: stall,
+      }),
+    ).toEqual({ status: 'failed', interrupted: true, error: stall });
+  });
+
   it('keeps the handler error of an ordinary failure', () => {
     expect(
       deriveJobState({
