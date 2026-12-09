@@ -8,7 +8,7 @@ import os
 import numpy as np
 import torch
 
-from .pitch import measure_pitch, pitch_pool
+from .pitch import PitchMeter
 from .settings import Settings
 
 log = logging.getLogger(__name__)
@@ -32,7 +32,7 @@ class Engine:
             savedir=os.path.join(settings.models_dir, "speechbrain", settings.speaker_model.split("/")[-1]),
             run_opts={"device": self.device},
         )
-        self._pitch_pool = pitch_pool(settings.pitch_workers)
+        self._pitch = PitchMeter(settings.pitch_workers, settings.pitch_fmin, settings.pitch_fmax)
         self.languages = sorted(str(name) for name in (self.model.get_supported_languages() or []))
         log.info("voice-design engine loaded on %s (%s)", self.device, dtype)
 
@@ -62,9 +62,7 @@ class Engine:
 
         Measured in a worker process (see :mod:`.pitch`); the calling thread only waits.
         """
-        return self._pitch_pool.submit(
-            measure_pitch, wave, self.settings.pitch_fmin, self.settings.pitch_fmax
-        ).result()
+        return self._pitch(wave)
 
     def info(self) -> dict:
         body = {
