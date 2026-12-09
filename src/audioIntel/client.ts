@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { ensureDependencyHealthy } from '../pipeline/waitForHealthy';
+import { withHealthyDependency } from '../pipeline/waitForHealthy';
 import { servicePool } from '../services/pools';
 import type { AudioIntelSpeechSegment, AudioIntelTranscript } from './types';
 
@@ -71,8 +71,9 @@ export const transcribeWav = async (
   if (options.baseUrl) return transcribeWavAt(options.baseUrl, wavPath, options);
   // Inside a job, wait for a healthy audio-intel like TTS and LLM calls do: the fleet
   // controller brings one up when a job signals the need, which can take minutes.
-  await ensureDependencyHealthy('asr');
-  return servicePool('asr').run((host) => transcribeWavAt(host, wavPath, options));
+  return withHealthyDependency('asr', () =>
+    servicePool('asr').run((host) => transcribeWavAt(host, wavPath, options)),
+  );
 };
 
 const transcribeWavAt = async (

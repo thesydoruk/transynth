@@ -15,9 +15,7 @@ import { clampRagMaxExamples } from '../../llm/ragConstants';
 import { normalizeVllmServerEntries, type VllmServerEntry } from '../../llm/vllmServerConfig';
 import { normalizeServiceEndpoints, type ServiceEndpoint } from '../../services/kinds';
 import {
-  clampDependencyWaitTimeoutSec,
   clampHealthCheckIntervalSec,
-  DEFAULT_DEPENDENCY_WAIT_TIMEOUT_SEC,
   DEFAULT_HEALTH_CHECK_INTERVAL_SEC,
 } from '../../pipeline/settings';
 import {
@@ -73,9 +71,7 @@ export type ProjectSettingKey =
    * Rows of a kind replace that kind's env fallback; `llm` rows replace `llm.vllm_servers`.
    */
   | 'services.endpoints'
-  /** How long jobs wait for LLM/TTS health before failing (seconds). */
-  | 'pipeline.dependency_wait_timeout_sec'
-  /** Pause between failed LLM/TTS health probes (seconds). */
+  /** Pause between failed health probes of a service a job waits for (seconds). */
   | 'pipeline.health_check_interval_sec';
 
 /** Typed shape of all project settings. */
@@ -96,7 +92,6 @@ export type ProjectSettings = {
   'voice.synth_retries': number;
   'llm.vllm_servers': VllmServerEntry[];
   'services.endpoints': ServiceEndpoint[];
-  'pipeline.dependency_wait_timeout_sec': number;
   'pipeline.health_check_interval_sec': number;
 };
 
@@ -129,7 +124,6 @@ export const SETTING_DEFAULTS: ProjectSettings = {
   'voice.synth_retries': TTS_SYNTHESIS_DEFAULTS.retries,
   'llm.vllm_servers': [],
   'services.endpoints': [],
-  'pipeline.dependency_wait_timeout_sec': DEFAULT_DEPENDENCY_WAIT_TIMEOUT_SEC,
   'pipeline.health_check_interval_sec': DEFAULT_HEALTH_CHECK_INTERVAL_SEC,
 };
 
@@ -161,9 +155,6 @@ export const getAllProjectSettings = async (db: Tx): Promise<ProjectSettings> =>
   result['voice.game_tts'] = normalizeGameTtsSettings(result['voice.game_tts']);
   result['voice.synth_retry_below'] = clampTtsRetryBelow(result['voice.synth_retry_below']);
   result['voice.synth_retries'] = clampTtsRetries(result['voice.synth_retries']);
-  result['pipeline.dependency_wait_timeout_sec'] = clampDependencyWaitTimeoutSec(
-    result['pipeline.dependency_wait_timeout_sec'],
-  );
   result['pipeline.health_check_interval_sec'] = clampHealthCheckIntervalSec(
     result['pipeline.health_check_interval_sec'],
   );
@@ -197,9 +188,6 @@ export const setProjectSetting = async (
   }
   if (key === 'voice.game_tts') {
     stored = normalizeGameTtsSettings(value) as ProjectSettings[ProjectSettingKey];
-  }
-  if (key === 'pipeline.dependency_wait_timeout_sec') {
-    stored = clampDependencyWaitTimeoutSec(value as number);
   }
   if (key === 'pipeline.health_check_interval_sec') {
     stored = clampHealthCheckIntervalSec(value as number);

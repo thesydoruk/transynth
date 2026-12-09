@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import type { Tx } from '../../db';
 import { log } from '../../logger';
-import { ensureDependencyHealthy } from '../../pipeline/waitForHealthy';
+import { withHealthyDependency } from '../../pipeline/waitForHealthy';
 import { servicePool } from '../../services/pools';
 import { resolveVideoAudioPath, videoFile, videoPackedRelPath } from '../audioStore';
 import { getVideoAsset, setVideoAssetPacked, setVideoAssetStatus } from '../db';
@@ -45,16 +45,15 @@ export const runOnToolsPool = async <T>(
   if (tools.hosts().length === 0) {
     throw new Error('No bethesda-tools instance: none in the fleet and BETHESDA_TOOLS_URL unset');
   }
-  await ensureDependencyHealthy('tools');
+  const run = () => withHealthyDependency('tools', () => tools.run(call));
   try {
-    return await tools.run(call);
+    return await run();
   } catch (err) {
     if (!isRetryableMixError(err)) throw err;
     log.warn(
       `${label} failed once (${err instanceof Error ? err.message : String(err)}); trying again`,
     );
-    await ensureDependencyHealthy('tools');
-    return tools.run(call);
+    return run();
   }
 };
 

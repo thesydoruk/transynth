@@ -49,8 +49,8 @@ const alignUnmatchedDiscoClips = async (
   extractRoot: string,
 ): Promise<void> => {
   // Audio-intel may be down until the fleet brings it up for this job; wait for it the
-  // way voice jobs wait for TTS, then fall back to skipping if it never came.
-  await ensureDependencyHealthy('asr').catch((err: unknown) => {
+  // way voice jobs wait for TTS, but for ten minutes only: then the import goes on without it.
+  await ensureDependencyHealthy('asr', { maxWaitMs: 600_000 }).catch((err: unknown) => {
     if (isAbortError(err)) throw err;
   });
   const health = await probeAudioIntelHealth().catch(() => ({ ok: false as const, error: '' }));

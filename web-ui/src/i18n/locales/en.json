@@ -1580,10 +1580,8 @@
       "ragReindexing": "Reindexing…",
       "ragReindexResult": "{{indexed}}/{{total}} indexed, {{failed}} failed, {{skipped}} removed",
       "sectionPipeline": "Pipeline availability",
-      "dependencyWaitTimeout": "Wait for LLM / TTS (seconds)",
-      "dependencyWaitTimeoutDesc": "If the LLM or synthesis server is down, jobs probe health and wait this long before failing. Default 600 (10 minutes).",
       "healthCheckInterval": "Health-check interval (seconds)",
-      "healthCheckIntervalDesc": "Pause between failed health probes. The real request is sent only after a probe succeeds. Default 10."
+      "healthCheckIntervalDesc": "Pause between failed health probes. A job whose server is down waits until it answers again (or until it is cancelled); the request is sent only after a probe succeeds. Default 10."
     }
   },
   "games": {

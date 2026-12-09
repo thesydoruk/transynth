@@ -1588,10 +1588,8 @@
       "ragReindexing": "Реіндексація…",
       "ragReindexResult": "{{indexed}}/{{total}} проіндексовано, {{failed}} з помилкою, {{skipped}} видалено",
       "sectionPipeline": "Доступність пайплайну",
-      "dependencyWaitTimeout": "Очікування LLM / TTS (секунди)",
-      "dependencyWaitTimeoutDesc": "Якщо сервер LLM або синтезу недоступний, джоби перевіряють health і чекають стільки часу, перш ніж завершитися з помилкою. Типово 600 (10 хвилин).",
       "healthCheckInterval": "Інтервал health-check (секунди)",
-      "healthCheckIntervalDesc": "Пауза між невдалими health-перевірками. Запит надсилається лише після успішного probe. Типово 10."
+      "healthCheckIntervalDesc": "Пауза між невдалими health-перевірками. Якщо сервер недоступний, задача чекає, доки він знову відповість (або доки її скасують); запит надсилається лише після успішного probe. Типово 10."
     }
   },
   "games": {

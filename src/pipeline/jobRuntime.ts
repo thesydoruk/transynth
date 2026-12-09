@@ -10,7 +10,6 @@ export type JobRuntime = {
   emit: (event: { type: string } & Record<string, unknown>) => void;
   mergeSnapshot: (data: Record<string, unknown>) => void;
   signal: AbortSignal;
-  waitTimeoutMs: number;
   healthIntervalMs: number;
   inflightWaits: Map<DependencyService, Promise<void>>;
 };

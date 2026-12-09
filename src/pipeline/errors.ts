@@ -3,7 +3,7 @@ import { SERVICE_LABELS, type ServiceKind } from '../services/kinds';
 /** A service a job may have to wait for; every registry kind can be one. */
 export type DependencyService = ServiceKind;
 
-/** Thrown when LLM or TTS stays unhealthy for the full wait window. */
+/** Thrown when a service stays unhealthy for a wait that was given a limit (`maxWaitMs`). */
 export class DependencyUnavailableError extends Error {
   readonly service: DependencyService;
   readonly spentAttempts: number;

@@ -2,11 +2,7 @@ import { isAbortError } from '../llm/retry';
 import { writeSystemLog } from '../web/services/systemLog';
 import { DependencyUnavailableError, type DependencyService } from './errors';
 import { getJobRuntime, type JobRuntime } from './jobRuntime';
-import {
-  formatDependencyWaitExhausted,
-  formatDependencyWaitFailed,
-  formatDependencyWaitRecovered,
-} from './messages';
+import { formatDependencyWaitFailed, formatDependencyWaitRecovered } from './messages';
 import { probeDependencyHealth, type HealthProbeResult } from './probes';
 import { signalServiceWant } from '../fleet/want';
 import { log } from '../logger';
@@ -19,6 +15,11 @@ export type WaitForHealthyDeps = {
   now?: () => number;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
   writeLog?: typeof writeSystemLog;
+  /**
+   * Give up after this long with {@link DependencyUnavailableError}: only for a caller
+   * that has something else to do without the service. Without it the wait has no end.
+   */
+  maxWaitMs?: number;
 };
 
 const sleepWithSignal = (ms: number, signal: AbortSignal): Promise<void> =>
@@ -63,15 +64,8 @@ const signalWant = async (service: DependencyService): Promise<void> => {
   }
 };
 
-const remainingAttemptsAfterFail = (
-  deadlineMs: number,
-  nowMs: number,
-  intervalMs: number,
-): number => {
-  const timeLeft = deadlineMs - nowMs;
-  if (timeLeft <= 0) return 0;
-  return Math.ceil(timeLeft / intervalMs);
-};
+/** While a service stays down, the system log hears about it this often, not at every probe. */
+const WAIT_LOG_EVERY_MS = 10 * 60_000;
 
 const logWait = async (
   runtime: JobRuntime,
@@ -91,6 +85,14 @@ const logWait = async (
   });
 };
 
+const abortError = (): Error => Object.assign(new Error('Aborted'), { name: 'AbortError' });
+
+/**
+ * Probes until the service answers. There is no deadline: a GPU host that lost power
+ * comes back hours later, and a job that failed meanwhile (and every job queued behind
+ * it) would have to be started again by hand. Cancelling the job ends the wait, and so
+ * does `maxWaitMs` for a caller that set one.
+ */
 const waitUntilHealthy = async (
   service: DependencyService,
   runtime: JobRuntime,
@@ -101,17 +103,13 @@ const waitUntilHealthy = async (
   const now = deps.now ?? Date.now;
   const sleep = deps.sleep ?? sleepWithSignal;
   const writeLog = deps.writeLog ?? writeSystemLog;
-  const started = now();
-  const deadline = started + runtime.waitTimeoutMs;
   const intervalMs = Math.max(1, runtime.healthIntervalMs);
-  const timeoutSec = Math.round(runtime.waitTimeoutMs / 1000);
+  const deadline = deps.maxWaitMs == null ? null : now() + deps.maxWaitMs;
   let spentAttempts = 0;
-  let lastError = 'health check failed';
+  let loggedAt: number | null = null;
 
   while (true) {
-    if (runtime.signal.aborted) {
-      throw Object.assign(new Error('Aborted'), { name: 'AbortError' });
-    }
+    if (runtime.signal.aborted) throw abortError();
 
     spentAttempts += 1;
     // Before every probe, so the controller sees the need even when the first probe
@@ -127,68 +125,49 @@ const waitUntilHealthy = async (
         await logWait(runtime, writeLog, 'info', message, {
           service,
           spentAttempts: spentAttempts - 1,
-          remainingAttempts: 0,
         });
-        runtime.mergeSnapshot({ waitingFor: null, waitAttempt: null, waitRemaining: null });
+        runtime.mergeSnapshot({ waitingFor: null, waitAttempt: null });
       }
       return;
     }
 
-    lastError = result.error;
-    const remaining = remainingAttemptsAfterFail(deadline, now(), intervalMs);
-    const message = formatDependencyWaitFailed({
-      service,
-      spentAttempts,
-      remainingAttempts: remaining,
-      error: lastError,
-    });
-    await logWait(runtime, writeLog, 'error', message, {
-      service,
-      spentAttempts,
-      remainingAttempts: remaining,
-      error: lastError,
-      timeoutSec,
-      intervalSec: Math.round(intervalMs / 1000),
-    });
-    runtime.mergeSnapshot({
-      waitingFor: service,
-      waitAttempt: spentAttempts,
-      waitRemaining: remaining,
-    });
+    if (loggedAt == null || now() - loggedAt >= WAIT_LOG_EVERY_MS) {
+      loggedAt = now();
+      await logWait(
+        runtime,
+        writeLog,
+        'error',
+        formatDependencyWaitFailed({ service, spentAttempts, error: result.error }),
+        {
+          service,
+          spentAttempts,
+          error: result.error,
+          intervalSec: Math.round(intervalMs / 1000),
+        },
+      );
+    }
+    runtime.mergeSnapshot({ waitingFor: service, waitAttempt: spentAttempts });
     runtime.emit({
       type: 'dependency-wait',
       jobId: runtime.jobId,
       service,
-      error: lastError,
+      error: result.error,
       spentAttempts,
-      remainingAttempts: remaining,
     });
-
-    if (remaining <= 0 || now() >= deadline) {
-      const exhausted = formatDependencyWaitExhausted({
-        service,
-        spentAttempts,
-        timeoutSec,
-        error: lastError,
-      });
-      await logWait(runtime, writeLog, 'error', exhausted, {
-        service,
-        spentAttempts,
-        remainingAttempts: 0,
-        error: lastError,
-        timeoutSec,
-      });
-      throw new DependencyUnavailableError(service, spentAttempts, lastError);
+    if (deadline != null && now() >= deadline) {
+      runtime.mergeSnapshot({ waitingFor: null, waitAttempt: null });
+      throw new DependencyUnavailableError(service, spentAttempts, result.error);
     }
-
-    const sleepMs = Math.min(intervalMs, Math.max(0, deadline - now()));
-    await sleep(sleepMs, runtime.signal);
+    await sleep(
+      deadline == null ? intervalMs : Math.min(intervalMs, deadline - now()),
+      runtime.signal,
+    );
   }
 };
 
 /**
- * Before an LLM/TTS request: probe health and wait (with pauses) until ready
- * or the configured timeout elapses. No-op outside a job runtime.
+ * Before a request to a service: probe health and wait (with pauses) until it is
+ * ready or the job is cancelled. No-op outside a job runtime.
  */
 export const ensureDependencyHealthy = async (
   service: DependencyService,
@@ -204,10 +183,34 @@ export const ensureDependencyHealthy = async (
     runtime.inflightWaits.delete(service);
   });
   runtime.inflightWaits.set(service, promise);
-  try {
-    await promise;
-  } catch (err) {
-    if (isAbortError(err)) throw err;
-    throw err;
+  await promise;
+};
+
+/**
+ * One request to a service, waiting for it first and again whenever the request fails
+ * because the service went away mid-way (the host lost power, the fleet stopped it):
+ * a failure while the service still answers its health probe is the request's own and
+ * is thrown. Outside a job runtime the request runs once, as before.
+ */
+export const withHealthyDependency = async <T>(
+  service: DependencyService,
+  request: () => Promise<T>,
+  deps: WaitForHealthyDeps = {},
+): Promise<T> => {
+  const runtime = getJobRuntime();
+  const probe = deps.probe ?? probeDependencyHealth;
+  while (true) {
+    await ensureDependencyHealthy(service, deps);
+    try {
+      return await request();
+    } catch (err) {
+      if (!runtime || isAbortError(err) || runtime.signal.aborted) throw err;
+      if ((await probe(service)).ok) throw err;
+      log.warn('service went away during a request; waiting for it to return', {
+        service,
+        jobId: runtime.jobId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
   }
 };

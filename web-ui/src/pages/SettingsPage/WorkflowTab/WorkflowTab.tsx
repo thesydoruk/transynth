@@ -25,7 +25,6 @@ type ProjectSettings = {
   'import.skip_tes4': boolean;
   'llm.rag_max_examples': number;
   'llm.rag_min_similarity': number;
-  'pipeline.dependency_wait_timeout_sec': number;
   'pipeline.health_check_interval_sec': number;
 };
 
@@ -39,7 +38,6 @@ const DEFAULTS: ProjectSettings = {
   'import.skip_tes4': false,
   'llm.rag_max_examples': 5,
   'llm.rag_min_similarity': 0.5,
-  'pipeline.dependency_wait_timeout_sec': 600,
   'pipeline.health_check_interval_sec': 10,
 };
 
@@ -74,10 +72,7 @@ export const WorkflowTab = () => {
       if (!Number.isNaN(n) && n >= 0 && n <= 1) update({ key, value: n });
       return;
     }
-    if (
-      key === 'pipeline.dependency_wait_timeout_sec' ||
-      key === 'pipeline.health_check_interval_sec'
-    ) {
+    if (key === 'pipeline.health_check_interval_sec') {
       const n = parseInt(raw, 10);
       if (!Number.isNaN(n) && n >= 1) update({ key, value: n });
       return;

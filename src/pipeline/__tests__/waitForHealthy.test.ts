@@ -3,7 +3,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 const noWant = async () => {};
 import { DependencyUnavailableError } from '../errors';
 import { runWithJobRuntime, type JobRuntime } from '../jobRuntime';
-import { ensureDependencyHealthy } from '../waitForHealthy';
+import { ensureDependencyHealthy, withHealthyDependency } from '../waitForHealthy';
 import type { NewSystemLog } from '../../web/services/systemLog';
 
 const loggedMessage = (writeLog: { mock: { calls: unknown[][] } }, index: number): string =>
@@ -17,7 +17,6 @@ const makeRuntime = (overrides: Partial<JobRuntime> = {}): JobRuntime => ({
   emit: jest.fn(),
   mergeSnapshot: jest.fn(),
   signal: new AbortController().signal,
-  waitTimeoutMs: 30_000,
   healthIntervalMs: 10_000,
   inflightWaits: new Map(),
   ...overrides,
@@ -40,7 +39,7 @@ describe('ensureDependencyHealthy', () => {
     expect(writeLog).not.toHaveBeenCalled();
   });
 
-  it('retries after the interval and logs spent/remaining attempts', async () => {
+  it('retries after the interval and logs the wait and the recovery', async () => {
     let now = 0;
     const probe = jest.fn(
       async (): Promise<{ ok: true } | { ok: false; error: string }> => ({
@@ -68,23 +67,52 @@ describe('ensureDependencyHealthy', () => {
     expect(probe).toHaveBeenCalledTimes(2);
     expect(sleeps).toEqual([10_000]);
     expect(writeLog).toHaveBeenCalledTimes(2);
-    expect(loggedMessage(writeLog, 0)).toContain('spent 1');
-    expect(loggedMessage(writeLog, 0)).toContain('remaining 3');
+    expect(loggedMessage(writeLog, 0)).toContain('attempt 1');
     expect(loggedMessage(writeLog, 1)).toContain('healthy again');
   });
 
-  it('fails the job after the wait window with DependencyUnavailableError', async () => {
+  it('waits for as long as the service is down, logging every ten minutes', async () => {
+    let now = 0;
+    const probe = jest.fn(
+      async (): Promise<{ ok: true } | { ok: false; error: string }> => ({
+        ok: false,
+        error: 'down',
+      }),
+    );
+    // Eight hours of probes every ten seconds, then the host is back.
+    for (let i = 0; i < 2_880; i += 1) probe.mockResolvedValueOnce({ ok: false, error: 'down' });
+    probe.mockResolvedValueOnce({ ok: true });
+    const writeLog = jest.fn(async () => undefined);
+
+    await runWithJobRuntime(makeRuntime(), () =>
+      ensureDependencyHealthy('voice-design', {
+        want: noWant,
+        probe,
+        writeLog,
+        now: () => now,
+        sleep: async (ms) => {
+          now += ms;
+        },
+      }),
+    );
+
+    expect(probe).toHaveBeenCalledTimes(2_881);
+    // 48 ten-minute marks plus the recovery, not one row per probe.
+    expect(writeLog).toHaveBeenCalledTimes(49);
+    expect(loggedMessage(writeLog, 0)).toContain('Voice design');
+    expect(loggedMessage(writeLog, 48)).toContain('healthy again');
+  });
+
+  it('gives up after maxWaitMs for a caller that set one', async () => {
     let now = 0;
     const probe = jest.fn(async () => ({ ok: false as const, error: 'down' }));
-    const writeLog = jest.fn(async () => undefined);
-    const runtime = makeRuntime({ waitTimeoutMs: 20_000, healthIntervalMs: 10_000 });
-
     await expect(
-      runWithJobRuntime(runtime, () =>
-        ensureDependencyHealthy('tts', {
+      runWithJobRuntime(makeRuntime({ healthIntervalMs: 10_000 }), () =>
+        ensureDependencyHealthy('asr', {
           want: noWant,
           probe,
-          writeLog,
+          writeLog: async () => undefined,
+          maxWaitMs: 20_000,
           now: () => now,
           sleep: async (ms) => {
             now += ms;
@@ -92,9 +120,24 @@ describe('ensureDependencyHealthy', () => {
         }),
       ),
     ).rejects.toBeInstanceOf(DependencyUnavailableError);
+    expect(probe).toHaveBeenCalledTimes(3);
+  });
 
-    expect(probe.mock.calls.length).toBeGreaterThanOrEqual(2);
-    expect(loggedMessage(writeLog, writeLog.mock.calls.length - 1)).toContain('still unavailable');
+  it('stops waiting when the job is cancelled', async () => {
+    const controller = new AbortController();
+    const probe = jest.fn(async () => ({ ok: false as const, error: 'down' }));
+    await expect(
+      runWithJobRuntime(makeRuntime({ signal: controller.signal }), () =>
+        ensureDependencyHealthy('tts', {
+          want: noWant,
+          probe,
+          writeLog: async () => undefined,
+          sleep: async () => {
+            controller.abort();
+          },
+        }),
+      ),
+    ).rejects.toMatchObject({ name: 'AbortError' });
   });
 
   it('shares one wait across concurrent callers', async () => {
@@ -128,10 +171,64 @@ describe('ensureDependencyHealthy want signal', () => {
     );
     probe.mockResolvedValueOnce({ ok: false, error: 'down' }).mockResolvedValueOnce({ ok: true });
     const want = jest.fn(async (_service: string) => {});
-    await runWithJobRuntime(makeRuntime({ waitTimeoutMs: 10_000, healthIntervalMs: 1 }), () =>
+    await runWithJobRuntime(makeRuntime({ healthIntervalMs: 1 }), () =>
       ensureDependencyHealthy('asr', { probe, want, writeLog: async () => undefined }),
     );
     expect(want).toHaveBeenCalledTimes(2);
     expect(want).toHaveBeenCalledWith('asr');
+  });
+});
+
+describe('withHealthyDependency', () => {
+  const healthy = { ok: true as const };
+  const down = { ok: false as const, error: 'down' };
+  const deps = (probe: () => Promise<{ ok: true } | { ok: false; error: string }>) => ({
+    want: noWant,
+    probe,
+    writeLog: async () => undefined,
+    sleep: async () => undefined,
+  });
+
+  it('runs the request again once a service that went away mid-request is back', async () => {
+    // Before the request, after its failure (down), while waiting (down), then back.
+    const probe = jest
+      .fn<() => Promise<{ ok: true } | { ok: false; error: string }>>()
+      .mockResolvedValueOnce(healthy)
+      .mockResolvedValueOnce(down)
+      .mockResolvedValueOnce(down)
+      .mockResolvedValue(healthy);
+    const request = jest
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new TypeError('fetch failed'))
+      .mockResolvedValueOnce('sample');
+    const result = await runWithJobRuntime(makeRuntime(), () =>
+      withHealthyDependency('voice-design', request, deps(probe)),
+    );
+    expect(result).toBe('sample');
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('throws a failure of a service that still answers', async () => {
+    const probe = jest.fn(async () => healthy);
+    const request = jest.fn(async () => {
+      throw new Error('voice design failed (422)');
+    });
+    await expect(
+      runWithJobRuntime(makeRuntime(), () =>
+        withHealthyDependency('voice-design', request, deps(probe)),
+      ),
+    ).rejects.toThrow('422');
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs the request once outside a job', async () => {
+    const probe = jest.fn(async () => down);
+    const request = jest.fn(async () => {
+      throw new Error('fetch failed');
+    });
+    await expect(withHealthyDependency('tts', request, deps(probe))).rejects.toThrow(
+      'fetch failed',
+    );
+    expect(probe).not.toHaveBeenCalled();
   });
 });

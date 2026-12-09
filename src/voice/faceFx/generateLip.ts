@@ -3,7 +3,7 @@ import type { GameId } from '../../types';
 import { log } from '../../logger';
 import { ensureDir } from '../../utils/file';
 import { generateLipViaRemote } from '../bethesdaTools';
-import { ensureDependencyHealthy } from '../../pipeline/waitForHealthy';
+import { withHealthyDependency } from '../../pipeline/waitForHealthy';
 import { servicePool } from '../../services/pools';
 
 /**
@@ -24,7 +24,8 @@ export const generateLipFile = async (
   if (tools.hosts().length === 0) {
     throw new Error('No bethesda-tools instance: none in the fleet and BETHESDA_TOOLS_URL unset');
   }
-  await ensureDependencyHealthy('tools');
-  await tools.run((host) => generateLipViaRemote(host, game, sourceWavPath, lipPath, dialogueText));
+  await withHealthyDependency('tools', () =>
+    tools.run((host) => generateLipViaRemote(host, game, sourceWavPath, lipPath, dialogueText)),
+  );
   log.debug(`FaceFX remote ${path.basename(lipPath)}`);
 };

@@ -560,9 +560,11 @@ INSERT INTO project_settings(key, value) VALUES
   ('llm.rag_max_examples',             '5'),
   ('llm.rag_min_similarity',           '0.5'),
   ('llm.vllm_servers',                 '[]'),
-  ('pipeline.dependency_wait_timeout_sec', '600'),
   ('pipeline.health_check_interval_sec',   '10')
 ON CONFLICT(key) DO NOTHING;
+
+-- Jobs wait for a service without a deadline now: the timeout setting is gone.
+DELETE FROM project_settings WHERE key = 'pipeline.dependency_wait_timeout_sec';
 
 -- Stress placement moved to the TTS server.
 DELETE FROM project_settings WHERE key = 'llm.stress_place_thinking';

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { log } from '../logger';
-import { ensureDependencyHealthy } from '../pipeline/waitForHealthy';
+import { withHealthyDependency } from '../pipeline/waitForHealthy';
 import { ttsPool } from './ttsRequestPool';
 import { collectTakes, pickBestTake, type TtsTake } from './ttsRetry';
 import {
@@ -199,17 +199,18 @@ export const synthesizeWav = async (
   options: TtsSynthesizeOptions = {},
 ): Promise<TtsSynthesizeResult> => {
   throwIfAborted(options.signal);
-  await ensureDependencyHealthy('tts');
-  throwIfAborted(options.signal);
   const clips = readReferenceClips(reference, options.speakerText);
   const explicitBaseUrl = options.baseUrl?.replace(/\/$/, '');
   const { retryBelow, retries } = resolveTtsSynthesisParams(options.synthesis);
-  // The pool picks the least-loaded healthy TTS host unless the caller pinned one.
+  // The pool picks the least-loaded healthy TTS host unless the caller pinned one. Inside
+  // a job each take waits for TTS first, and again when the host goes away mid-take.
   const nextTake = () =>
-    ttsPool.run((poolBaseUrl) => {
-      throwIfAborted(options.signal);
-      return requestTake(text, clips, explicitBaseUrl ?? poolBaseUrl, options);
-    });
+    withHealthyDependency('tts', () =>
+      ttsPool.run((poolBaseUrl) => {
+        throwIfAborted(options.signal);
+        return requestTake(text, clips, explicitBaseUrl ?? poolBaseUrl, options);
+      }),
+    );
 
   const takes = await collectTakes(nextTake, { retryBelow, retries });
   const best = pickBestTake(takes);

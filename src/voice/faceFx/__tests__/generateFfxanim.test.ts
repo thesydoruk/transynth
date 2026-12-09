@@ -16,7 +16,10 @@ jest.unstable_mockModule('../../../services/pools', () => ({
   servicePool: () => ({ hosts, run }),
 }));
 jest.unstable_mockModule('../../../pipeline/waitForHealthy', () => ({
-  ensureDependencyHealthy: healthy,
+  withHealthyDependency: async <T>(service: string, request: () => Promise<T>) => {
+    await healthy(service);
+    return request();
+  },
 }));
 jest.unstable_mockModule('../../bethesdaTools', () => ({
   generateFfxanimViaRemote: remote,

@@ -8,9 +8,10 @@
  *   `POST /v1/measure-take` measures a take (pitch, brightness, voicing).
  *
  * All are stateless and go through the service pools, so the fleet may start
- * and stop them: a call inside a job waits for its service to be healthy first.
+ * and stop them: a call inside a job waits for its service to be healthy first, and
+ * again when the service goes away mid-call.
  */
-import { ensureDependencyHealthy } from '../../pipeline/waitForHealthy';
+import { withHealthyDependency } from '../../pipeline/waitForHealthy';
 import type { ServiceKind } from '../../services/kinds';
 import { servicePool } from '../../services/pools';
 import type { VoiceEffectStep } from './voiceEffect';
@@ -42,10 +43,7 @@ const failure = async (what: string, host: string, response: Response): Promise<
 const call = async <T>(
   kind: Exclude<ServiceKind, 'llm'>,
   fn: (host: string) => Promise<T>,
-): Promise<T> => {
-  await ensureDependencyHealthy(kind);
-  return servicePool(kind).run(fn);
-};
+): Promise<T> => withHealthyDependency(kind, () => servicePool(kind).run(fn));
 
 const numberHeader = (response: Response, name: string): number =>
   Number(response.headers.get(name) ?? Number.NaN);

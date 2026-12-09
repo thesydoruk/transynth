@@ -3,7 +3,7 @@ import type { GameId } from '../../types';
 import { log } from '../../logger';
 import { ensureDir } from '../../utils/file';
 import { generateFfxanimViaRemote } from '../bethesdaTools';
-import { ensureDependencyHealthy } from '../../pipeline/waitForHealthy';
+import { withHealthyDependency } from '../../pipeline/waitForHealthy';
 import { servicePool } from '../../services/pools';
 
 /** Which of the title's human face rigs animates the line: the voice type's sex. */
@@ -28,9 +28,10 @@ export const generateFfxanimFile = async (
   if (tools.hosts().length === 0) {
     throw new Error('No bethesda-tools instance: none in the fleet and BETHESDA_TOOLS_URL unset');
   }
-  await ensureDependencyHealthy('tools');
-  await tools.run((host) =>
-    generateFfxanimViaRemote(host, game, sourceWavPath, ffxanimPath, dialogueText, actor),
+  await withHealthyDependency('tools', () =>
+    tools.run((host) =>
+      generateFfxanimViaRemote(host, game, sourceWavPath, ffxanimPath, dialogueText, actor),
+    ),
   );
   log.debug(`FaceFX ffxanim ${path.basename(ffxanimPath)}`);
 };

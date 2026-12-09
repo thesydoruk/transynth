@@ -11,10 +11,7 @@ import type { Tx } from '../../src/db';
 import { syncLlmPoolFromProjectSettings } from '../../src/llm/llmProjectSettings';
 import { logJobs } from '../../src/logging/loggers';
 import { runWithJobRuntime } from '../../src/pipeline/jobRuntime';
-import {
-  clampDependencyWaitTimeoutSec,
-  clampHealthCheckIntervalSec,
-} from '../../src/pipeline/settings';
+import { clampHealthCheckIntervalSec } from '../../src/pipeline/settings';
 import { syncTtsPoolFromProjectSettings } from '../../src/voice/voiceProjectSettings';
 import { getAllProjectSettings } from '../../src/web/services/projectSettings';
 import { writeSystemLog } from '../../src/web/services/systemLog';
@@ -144,9 +141,6 @@ export const processJob = async (db: Tx, job: Job<JobData>): Promise<void> => {
         emit: ctx.emit,
         mergeSnapshot: ctx.mergeSnapshot,
         signal: abort.signal,
-        waitTimeoutMs:
-          clampDependencyWaitTimeoutSec(projectSettings['pipeline.dependency_wait_timeout_sec']) *
-          1000,
         healthIntervalMs:
           clampHealthCheckIntervalSec(projectSettings['pipeline.health_check_interval_sec']) * 1000,
         inflightWaits: new Map(),

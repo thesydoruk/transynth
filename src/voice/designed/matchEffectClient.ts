@@ -9,7 +9,7 @@
  * Jobs live in the service's memory, so the whole fit is followed on the one
  * host it was sent to, holding one of the pool's places for that host.
  */
-import { ensureDependencyHealthy } from '../../pipeline/waitForHealthy';
+import { withHealthyDependency } from '../../pipeline/waitForHealthy';
 import { servicePool } from '../../services/pools';
 import type { VoiceEffectStep } from './voiceEffect';
 
@@ -161,8 +161,9 @@ export const matchVoiceFx = async (input: {
   signal?: AbortSignal;
   onProgress?: (progress: MatchEffectProgress) => void;
 }): Promise<MatchEffectResult> => {
-  await ensureDependencyHealthy('voice-fx');
-  return servicePool('voice-fx').run((host) =>
-    matchOnHost(host, { ...input, options: input.options ?? {} }),
+  return withHealthyDependency('voice-fx', () =>
+    servicePool('voice-fx').run((host) =>
+      matchOnHost(host, { ...input, options: input.options ?? {} }),
+    ),
   );
 };

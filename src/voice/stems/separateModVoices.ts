@@ -20,6 +20,7 @@ import type { VoiceFileEntry } from '../discoverVoiceFiles';
 import { spokenSourceText } from '../prepareVoiceTtsText';
 import { resolveVoiceSourceFileHashes, voiceSourceHashMapKey } from '../voiceSourceFileHashes';
 import { readVoiceStems } from './manifest';
+import { withHealthyDependency } from '../../pipeline/waitForHealthy';
 import { separateVoiceFile } from './separateVoiceFile';
 import { saveVoiceStemsRow } from './stemStore';
 
@@ -117,14 +118,17 @@ export const separateModVoices = async (
     const workDir = path.join(tempRoot, String(index));
     try {
       await fs.promises.mkdir(workDir, { recursive: true });
-      const manifest = await separate({
-        entry: item.entry,
-        sourceSha1: item.sourceSha1,
-        lineText: item.lineText,
-        srcLang: mod.srcLang,
-        workDir,
-        signal: options.signal,
-      });
+      // A host that goes down mid-file loses its job: wait for it and separate the file again.
+      const manifest = await withHealthyDependency('separate', () =>
+        separate({
+          entry: item.entry,
+          sourceSha1: item.sourceSha1,
+          lineText: item.lineText,
+          srcLang: mod.srcLang,
+          workDir,
+          signal: options.signal,
+        }),
+      );
       await saveVoiceStemsRow(db, manifest);
       result.separated += 1;
       if (manifest.flags.mainUncertain) result.mainUncertain += 1;
