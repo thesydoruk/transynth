@@ -156,7 +156,7 @@ export const registerDesignedVoiceRoutes = async (app: FastifyInstance, db: Tx) 
           label: req.body?.label?.trim() || speakerKey,
         },
       },
-      { speakerKey, result: null },
+      { speakerKey, instruct, sex, result: null },
     );
     return reply.send({ jobId });
   });

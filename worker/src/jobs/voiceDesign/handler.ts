@@ -34,6 +34,9 @@ type Snapshot = {
   jobId: number;
   modId: number;
   speakerKey: string;
+  /** What the voice was asked to be: the browser offers it again when the job fails. */
+  instruct: string;
+  sex: 'male' | 'female' | null;
   status: 'running' | 'completed' | 'cancelled' | 'failed';
   done: number;
   total: number;
@@ -56,14 +59,20 @@ export const voiceDesignHandler: JobHandler = async (db, ctx) => {
       jobId: ctx.jobId,
       modId,
       speakerKey: params.speakerKey,
+      instruct: params.instruct,
+      sex: params.sex ?? null,
       status: 'running',
       done: 0,
       total: 0,
       error: null,
       result: null,
     };
-    // The periodic snapshot writes only what the handler merged: keep the speaker in it.
-    ctx.mergeSnapshot({ speakerKey: params.speakerKey });
+    // The periodic snapshot writes only what the handler merged: keep the speaker and the ask in it.
+    ctx.mergeSnapshot({
+      speakerKey: params.speakerKey,
+      instruct: params.instruct,
+      sex: params.sex ?? null,
+    });
     try {
       const made = await designSpeakerVoice(db, {
         modId,

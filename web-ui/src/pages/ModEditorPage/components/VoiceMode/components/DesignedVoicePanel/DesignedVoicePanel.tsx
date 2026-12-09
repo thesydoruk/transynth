@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { designedVoiceSampleUrl, type DesignedVoiceJobStatus } from '../../../../../../api';
 import { MatchEffectRow } from './MatchEffectRow';
-import { NewVoiceForm } from './NewVoiceForm';
+import { NewVoiceForm, type NewVoiceDraft } from './NewVoiceForm';
 import { useDesignedVoiceActions, type SupportedDesignedVoices } from './useDesignedVoices';
 import styles from './DesignedVoicePanel.module.scss';
 
@@ -36,7 +36,10 @@ export const DesignedVoicePanel = ({
   onPlayUrl,
 }: DesignedVoicePanelProps) => {
   const { t } = useTranslation();
-  const [formOpen, setFormOpen] = useState(false);
+  // The new-voice form and what it starts with; null while it is closed.
+  const [form, setForm] = useState<NewVoiceDraft | null>(null);
+  // The failed design whose description was offered again and then put away.
+  const [dismissedRetry, setDismissedRetry] = useState<number | null>(null);
   // Dubbing right after only makes sense once the game dubs in these voices.
   const [wantsGenerate, setWantsGenerate] = useState(true);
   const thenGenerate = wantsGenerate && state.switchedOn;
@@ -48,6 +51,19 @@ export const DesignedVoicePanel = ({
   const sampleTrack = voice ? `design:${voice.id}` : null;
   const samplePlaying = sampleTrack != null && playingTrack === sampleTrack;
   const designing = isRunning(designJob) || actions.design.isPending;
+  const designSkip = designJob?.status === 'completed' ? designJob.result?.skipped : undefined;
+  // A design that did not end in a voice gives its description back to the form.
+  const retry =
+    designJob?.instruct &&
+    (designJob.status === 'failed' || designJob.status === 'cancelled' || designSkip) &&
+    designJob.jobId !== dismissedRetry
+      ? { jobId: designJob.jobId, instruct: designJob.instruct, sex: designJob.sex ?? null }
+      : null;
+  const shownForm = designing ? null : (form ?? retry);
+  const closeForm = () => {
+    setForm(null);
+    if (retry) setDismissedRetry(retry.jobId);
+  };
   const converting = isRunning(convertJob) || actions.convert.isPending;
   const busy =
     designing ||
@@ -101,6 +117,17 @@ export const DesignedVoicePanel = ({
         ) : (
           <span className={styles.muted}>{t('voice.designed.none')}</span>
         )}
+        {voice?.instruct && (
+          <button
+            type="button"
+            className={styles.button}
+            disabled={busy}
+            title={t('voice.designed.fromDescriptionTitle')}
+            onClick={() => setForm({ instruct: voice.instruct ?? '', sex: null })}
+          >
+            {t('voice.designed.fromDescription')}
+          </button>
+        )}
         {assignment?.actorSimilarity != null && (
           <span className={styles.muted} title={t('voice.designed.similarityTitle')}>
             {t('voice.designed.similarity', { value: assignment.actorSimilarity.toFixed(2) })}
@@ -118,7 +145,7 @@ export const DesignedVoicePanel = ({
         >
           <option value="">{t('voice.designed.noVoiceOption')}</option>
           {state.designs.map((design) => (
-            <option key={design.id} value={design.id}>
+            <option key={design.id} value={design.id} title={design.instruct ?? undefined}>
               {design.label ?? `#${design.id}`}
             </option>
           ))}
@@ -147,7 +174,7 @@ export const DesignedVoicePanel = ({
           type="button"
           className={styles.button}
           disabled={busy}
-          onClick={() => setFormOpen((open) => !open)}
+          onClick={() => (shownForm ? closeForm() : setForm({ instruct: '', sex: null }))}
         >
           {t('voice.designed.newVoice')}
         </button>
@@ -170,14 +197,21 @@ export const DesignedVoicePanel = ({
         </label>
       </div>
 
-      {formOpen && (
+      {voice?.instruct && (
+        <p className={styles.description} title={t('voice.designed.descriptionTitle')}>
+          {voice.instruct}
+        </p>
+      )}
+
+      {shownForm && (
         <NewVoiceForm
-          key={speakerKey}
+          key={`${speakerKey}:${form ? 'own' : `retry-${retry?.jobId}`}:${shownForm.instruct}`}
           disabled={designing}
+          initial={shownForm}
           onCreate={(instruct, sex) => {
             actions.dismissError();
             actions.design.mutate({ instruct, sex, label: speakerName || speakerKey });
-            setFormOpen(false);
+            closeForm();
           }}
         />
       )}
@@ -190,6 +224,14 @@ export const DesignedVoicePanel = ({
       {designJob?.status === 'failed' && (
         <p className={styles.error}>
           {t('voice.designed.designFailed', { error: designJob.error ?? '' })}
+        </p>
+      )}
+      {designSkip && (
+        <p className={styles.error}>
+          {t('voice.designed.designSkipped', {
+            separated: designJob?.result?.separatedTakes ?? 0,
+            needed: designJob?.result?.needed ?? 0,
+          })}
         </p>
       )}
 

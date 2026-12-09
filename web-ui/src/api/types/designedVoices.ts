@@ -74,6 +74,13 @@ export type DesignedVoiceConvertResult = {
   warnings: string[];
 };
 
+/** A design that waited: too few of the speaker's originals are separated yet. */
+export type DesignedVoiceDesignSkip = {
+  skipped: 'not-separated';
+  separatedTakes: number;
+  needed: number;
+};
+
 /** Status of a `voice-design` or `voice-convert` job. */
 export type DesignedVoiceJobStatus = {
   jobId: number;
@@ -82,8 +89,11 @@ export type DesignedVoiceJobStatus = {
   total: number;
   error: string | null;
   speakerKey?: string | null;
-  /** Conversion: what was made. Design: the pick (not read by the browser). */
-  result?: Partial<DesignedVoiceConvertResult> | null;
+  /** Conversion: what was made. Design: the pick, or why the speaker was skipped. */
+  result?: (Partial<DesignedVoiceConvertResult> & Partial<DesignedVoiceDesignSkip>) | null;
+  /** Design: the description and sex it was asked for, to offer again when it fails. */
+  instruct?: string;
+  sex?: DesignedVoiceSex | null;
   /** Conversion with synthesis after it: the `voice-generate` job it queued. */
   generateJobId?: number;
   /** Effect match: what the service is doing (`queued`, `pitch`, `target`, `search`). */

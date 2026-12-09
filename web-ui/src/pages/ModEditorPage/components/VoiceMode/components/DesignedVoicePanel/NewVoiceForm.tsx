@@ -3,17 +3,21 @@ import { useTranslation } from 'react-i18next';
 import type { DesignedVoiceSex } from '../../../../../../api';
 import styles from './DesignedVoicePanel.module.scss';
 
+export type NewVoiceDraft = { instruct: string; sex: DesignedVoiceSex | null };
+
 export interface NewVoiceFormProps {
   disabled: boolean;
+  /** What the form starts with: an earlier description to change, or one that failed. */
+  initial?: NewVoiceDraft;
   /** `sex: null` leaves it to the original actor's pitch. */
   onCreate: (instruct: string, sex: DesignedVoiceSex | null) => void;
 }
 
 /** Description of a voice to make: the model reads it in English. */
-export const NewVoiceForm = ({ disabled, onCreate }: NewVoiceFormProps) => {
+export const NewVoiceForm = ({ disabled, initial, onCreate }: NewVoiceFormProps) => {
   const { t } = useTranslation();
-  const [instruct, setInstruct] = useState('');
-  const [sex, setSex] = useState<DesignedVoiceSex | ''>('');
+  const [instruct, setInstruct] = useState(initial?.instruct ?? '');
+  const [sex, setSex] = useState<DesignedVoiceSex | ''>(initial?.sex ?? '');
 
   return (
     <div className={styles.form}>
