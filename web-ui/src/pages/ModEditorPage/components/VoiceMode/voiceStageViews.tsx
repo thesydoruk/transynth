@@ -11,24 +11,16 @@ import type { useVoicePlayback } from './hooks/useVoicePlayback';
  */
 export const voiceStageViews = (opts: {
   modId: number;
-  speakerKey: string | null;
-  srcLang: string;
   targetLang: string;
-  designedVoice: { panel: ReactNode; hasVoice: boolean };
+  designedVoice: { panel: ReactNode };
   playback: ReturnType<typeof useVoicePlayback>;
 }) => {
-  const { modId, srcLang, targetLang, playback } = opts;
+  const { modId, targetLang, playback } = opts;
   return {
     voicePanel: (
       <>
         {opts.designedVoice.panel}
-        <VoiceSeparatePanel
-          modId={modId}
-          speakerKey={opts.speakerKey}
-          srcLang={srcLang}
-          targetLang={targetLang}
-          designedVoice={opts.designedVoice.hasVoice}
-        />
+        <VoiceSeparatePanel modId={modId} />
       </>
     ),
     renderStages: (line: VoiceLinePreview, slots: VoiceRowSlots) => (

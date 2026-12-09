@@ -83,6 +83,7 @@ export interface EditorToolbarProps {
   onAiVoiceMissing: () => void;
   onAiVoiceAll: () => void;
   onAiVoiceLowSimilarity: () => void;
+  onAiVoiceSeparate?: () => void;
   onAiVoiceStop: () => void;
 }
 
@@ -129,6 +130,7 @@ export const EditorToolbar = ({
   onAiVoiceMissing,
   onAiVoiceAll,
   onAiVoiceLowSimilarity,
+  onAiVoiceSeparate,
   onAiVoiceStop,
 }: EditorToolbarProps) => {
   const { t } = useTranslation();
@@ -167,6 +169,7 @@ export const EditorToolbar = ({
           onVoiceMissing={onAiVoiceMissing}
           onVoiceAll={onAiVoiceAll}
           onVoiceLowSimilarity={onAiVoiceLowSimilarity}
+          onVoiceSeparate={onAiVoiceSeparate}
           onVoiceStop={onAiVoiceStop}
           showGenderDetect={capabilities.actions.genderDetect}
           showVoice={capabilities.modes.includes('voice')}

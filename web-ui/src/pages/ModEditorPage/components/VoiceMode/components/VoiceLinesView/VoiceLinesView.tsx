@@ -66,6 +66,7 @@ export interface VoiceLinesViewProps {
   onVoiceMissing: () => void;
   onVoiceAll: () => void;
   onVoiceLowSimilarity: () => void;
+  onVoiceSeparate?: () => void;
   onVoiceStop: () => void;
   synthesizingLines?: ReadonlySet<string>;
   flashedLines?: ReadonlySet<string>;
@@ -112,6 +113,7 @@ export const VoiceLinesView = ({
   onVoiceMissing,
   onVoiceAll,
   onVoiceLowSimilarity,
+  onVoiceSeparate,
   onVoiceStop,
   synthesizingLines,
   flashedLines,
@@ -161,6 +163,7 @@ export const VoiceLinesView = ({
         onVoiceMissing={onVoiceMissing}
         onVoiceAll={onVoiceAll}
         onVoiceLowSimilarity={onVoiceLowSimilarity}
+        onVoiceSeparate={onVoiceSeparate}
         onVoiceStop={onVoiceStop}
       />
       {voicePanel}

@@ -1,20 +1,12 @@
-import { useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import type { VoiceSeparateJobStatus, VoiceSeparateThen } from '../../../../../../api';
+import type { VoiceSeparateJobStatus } from '../../../../../../api';
 import styles from '../DesignedVoicePanel/DesignedVoicePanel.module.scss';
 import { useVoiceSeparate } from './useVoiceSeparate';
 
 export interface VoiceSeparatePanelProps {
   modId: number;
-  speakerKey: string | null;
-  srcLang: string;
-  targetLang: string;
-  /** The speaker has a designed voice, so a conversion can follow. */
-  designedVoice: boolean;
 }
-
-const THEN: ('' | VoiceSeparateThen)[] = ['', 'generate', 'convert', 'convert-generate'];
 
 const jobLine = (job: VoiceSeparateJobStatus, t: TFunction) => {
   if (job.status === 'running') {
@@ -35,60 +27,20 @@ const jobLine = (job: VoiceSeparateJobStatus, t: TFunction) => {
 };
 
 /**
- * Split the original takes into the line's speaker, other voices and the bed
- * (`voice-separate`): synthesis and conversion wait for it.
+ * The mod's separation of original takes into the line's speaker, other voices
+ * and the bed (`voice-separate`), while it runs and after: it is started from
+ * the speaker's and the mod's voice menus.
  */
-export const VoiceSeparatePanel = ({
-  modId,
-  speakerKey,
-  srcLang,
-  targetLang,
-  designedVoice,
-}: VoiceSeparatePanelProps) => {
+export const VoiceSeparatePanel = ({ modId }: VoiceSeparatePanelProps) => {
   const { t } = useTranslation();
-  const separate = useVoiceSeparate(modId, srcLang, targetLang);
-  const [then, setThen] = useState<'' | VoiceSeparateThen>('');
+  const separate = useVoiceSeparate(modId);
   const { job, running } = separate;
-  const start = (wholeMod: boolean) =>
-    separate.start.mutate({
-      ...(wholeMod || !speakerKey ? {} : { speakerKey }),
-      ...(then ? { then } : {}),
-    });
+  if (!job && !separate.error) return null;
 
   return (
     <section className={styles.panel} aria-label={t('voice.separate.title')}>
       <div className={styles.row}>
         <span className={styles.label}>{t('voice.separate.title')}</span>
-        <button
-          type="button"
-          className={styles.button}
-          disabled={running || !speakerKey}
-          title={t('voice.separate.speakerTitle')}
-          onClick={() => start(false)}
-        >
-          {t('voice.separate.speaker')}
-        </button>
-        <button
-          type="button"
-          className={styles.button}
-          disabled={running}
-          title={t('voice.separate.modTitle')}
-          onClick={() => start(true)}
-        >
-          {t('voice.separate.mod')}
-        </button>
-        <select
-          value={then}
-          disabled={running}
-          aria-label={t('voice.separate.thenLabel')}
-          onChange={(event) => setThen(event.target.value as '' | VoiceSeparateThen)}
-        >
-          {THEN.filter((option) => designedVoice || !option.startsWith('convert')).map((option) => (
-            <option key={option} value={option}>
-              {t(`voice.separate.then.${option || 'none'}`)}
-            </option>
-          ))}
-        </select>
         {job && (
           <span
             className={job.status === 'failed' ? styles.errorInline : styles.status}

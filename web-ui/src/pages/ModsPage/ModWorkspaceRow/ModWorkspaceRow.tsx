@@ -54,6 +54,7 @@ export interface ModWorkspaceRowProps {
   onAiVoiceMissing?: () => void;
   onAiVoiceAll?: () => void;
   onAiVoiceLowSimilarity?: () => void;
+  onAiVoiceSeparate?: () => void;
   onAiVoiceStop?: () => void;
   /** Set only for a game whose mods can be analyzed for vocal effort. */
   onAiVoiceAnalyzeEffort?: () => void;
@@ -92,6 +93,7 @@ export const ModWorkspaceRow = ({
   onAiVoiceMissing,
   onAiVoiceAll,
   onAiVoiceLowSimilarity,
+  onAiVoiceSeparate,
   onAiVoiceStop,
   onAiVoiceAnalyzeEffort,
   onAiVoiceEffortStop,
@@ -210,6 +212,7 @@ export const ModWorkspaceRow = ({
             onVoiceMissing={onAiVoiceMissing ?? (() => {})}
             onVoiceAll={onAiVoiceAll ?? (() => {})}
             onVoiceLowSimilarity={onAiVoiceLowSimilarity ?? (() => {})}
+            onVoiceSeparate={onAiVoiceSeparate}
             onVoiceStop={onAiVoiceStop ?? (() => {})}
             onVoiceAnalyzeEffort={onAiVoiceAnalyzeEffort}
             onVoiceEffortStop={onAiVoiceEffortStop}
