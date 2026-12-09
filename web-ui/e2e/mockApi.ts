@@ -566,6 +566,20 @@ const routes: Array<[RegExp, Answer]> = [
     },
   ],
   [/^\/api\/mods\/\d+\/previous-versions$/, []],
+  [/^\/api\/mods\/\d+\/designed-voices$/, { supported: false }],
+  [/^\/api\/mods\/\d+\/voice\/(separate|sound-events)$/, { jobId: null }],
+  [
+    /^\/api\/mods\/\d+\/voice\/stages\/[^/]+\/\d+$/,
+    {
+      separated: false,
+      speakers: [],
+      mainSpeaker: null,
+      hasBackground: false,
+      flags: null,
+      takeStages: [],
+      mix: null,
+    },
+  ],
   [
     /^\/api\/mods\/\d+$/,
     (url: URL) => mods.find((m) => url.pathname.endsWith(`/${m.id}`)) ?? mods[0],
