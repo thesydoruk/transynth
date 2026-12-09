@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import { sha1HexFile } from '../../utils/hash';
 import { decodeAudioToReferenceWav } from '../ffmpegAudio';
-import { readVoiceStems, type VoiceStems } from './manifest';
+import { readVoiceStemsAsync, type VoiceStems } from './manifest';
 
 export class VoiceNotSeparatedError extends Error {
   constructor(readonly absPath: string) {
@@ -39,7 +39,7 @@ export const sourceSha1Of = async (absPath: string): Promise<string> => {
 
 /** The separation of an original take; throws when it has none. */
 export const requireVoiceStems = async (absPath: string): Promise<VoiceStems> => {
-  const stems = readVoiceStems(await sourceSha1Of(absPath));
+  const stems = await readVoiceStemsAsync(await sourceSha1Of(absPath));
   if (!stems) throw new VoiceNotSeparatedError(absPath);
   return stems;
 };

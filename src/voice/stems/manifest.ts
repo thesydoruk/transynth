@@ -100,6 +100,28 @@ export const readVoiceStems = (sourceSha1: string): VoiceStems | null => {
   return stems;
 };
 
+/**
+ * {@link readVoiceStems} off the event loop: a job reading thousands of takes in
+ * parallel would otherwise wait on the disk in its only thread.
+ */
+export const readVoiceStemsAsync = async (sourceSha1: string): Promise<VoiceStems | null> => {
+  const dir = voiceStemsDir(sourceSha1, VOICE_STEMS_VERSION);
+  let manifest: VoiceStemsManifest;
+  try {
+    manifest = JSON.parse(await fs.promises.readFile(path.join(dir, MANIFEST_FILE), 'utf8'));
+  } catch {
+    return null;
+  }
+  if (manifest.version !== VOICE_STEMS_VERSION) return null;
+  const stems = resolveVoiceStems(dir, manifest);
+  try {
+    await fs.promises.access(stems.mainPath);
+  } catch {
+    return null;
+  }
+  return stems;
+};
+
 /** Write the manifest last, atomically: a separation without one does not exist. */
 export const writeVoiceStemsManifest = (dir: string, manifest: VoiceStemsManifest): void => {
   const tmp = path.join(dir, `${MANIFEST_FILE}.${crypto.randomBytes(4).toString('hex')}.tmp`);

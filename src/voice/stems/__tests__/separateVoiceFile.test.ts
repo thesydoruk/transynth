@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { SeparationJob, SeparationResult } from '../../../audioIntel/jobs';
 import { useTempModStorage } from '../../../testing/voiceStems';
-import { readVoiceStems, RESULT_FILE } from '../manifest';
+import { readVoiceStems, readVoiceStemsAsync, RESULT_FILE } from '../manifest';
 import { separateVoiceFile } from '../separateVoiceFile';
 import { floatWav } from '../stemAudio';
 
@@ -102,6 +102,7 @@ describe('separateVoiceFile', () => {
     ]);
 
     const stems = readVoiceStems('ab'.repeat(20))!;
+    expect(await readVoiceStemsAsync('ab'.repeat(20))).toEqual(stems);
     expect(stems.mainPath.endsWith('speaker_speaker_01.flac')).toBe(true);
     expect(stems.otherPaths.map((p) => path.basename(p))).toEqual(['speaker_speaker_00.flac']);
     for (const file of [stems.mainPath, stems.backgroundPath!, ...stems.otherPaths]) {
@@ -142,5 +143,6 @@ describe('separateVoiceFile', () => {
     ).rejects.toThrow(/out of memory/);
     expect(removed).toEqual(['job-1']);
     expect(readVoiceStems('cd'.repeat(20))).toBeNull();
+    expect(await readVoiceStemsAsync('cd'.repeat(20))).toBeNull();
   });
 });

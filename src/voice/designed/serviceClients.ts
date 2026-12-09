@@ -138,7 +138,8 @@ export const requestTakeAnalysis = async (
   signal?: AbortSignal,
 ): Promise<TakeAnalysis> => {
   const form = new FormData();
-  form.append('audio', new Blob([new Uint8Array(audio)]), 'take.wav');
+  // Any format libsndfile reads (a stem is FLAC); the service decodes and resamples it.
+  form.append('audio', new Blob([new Uint8Array(audio)]), 'take');
   const response = await fetch(`${host}/v1/measure-take`, { method: 'POST', body: form, signal });
   if (!response.ok) throw await failure('take analysis', host, response);
   const body = (await response.json()) as Record<string, unknown>;

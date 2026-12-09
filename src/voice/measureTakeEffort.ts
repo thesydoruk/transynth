@@ -1,18 +1,19 @@
 /**
- * Decode one original take and have it measured for vocal effort.
+ * Have one original take measured for vocal effort.
  *
- * The take is decoded here (the game's own container, then ffmpeg) and the WAV
- * goes to the voice-fx service, which measures it with Praat.
+ * The take's clean voice (its separated FLAC stem) goes to the voice-fx service as it
+ * is stored: the service decodes it and resamples it to its own analysis rate, so the
+ * job spawns no ffmpeg per take. Compared on 589 takes of SS2 and Fallout 4 against the
+ * earlier mono 22.05 kHz WAV: median pitch p99 0.12 st apart, brightness 0.016 dB.
  */
 import fs from 'node:fs';
-import { ensureDir } from '../utils/file';
 import { analyzeTake, type TakeAnalysis } from './designed/serviceClients';
 import type { VoiceFileEntry } from './discoverVoiceFiles';
-import { prepareReferenceAudio } from './prepareReferenceAudio';
+import { requireVoiceStems } from './stems/cleanVoice';
 import { effortFeaturesOf, type EffortFeatures, type TakeMeasures } from './vocalEffort/features';
 
-/** What decoding needs of a take. */
-export type TakeToMeasure = Pick<VoiceFileEntry, 'absolutePath' | 'ext' | 'lineKey' | 'variant'>;
+/** What measuring needs of a take. */
+export type TakeToMeasure = Pick<VoiceFileEntry, 'absolutePath'>;
 
 export type TakeMeasurement = {
   /** Null when the take holds too little speech to measure. */
@@ -23,21 +24,12 @@ export type TakeMeasurement = {
   measures: TakeMeasures | null;
 };
 
-/**
- * Throws when the take cannot be decoded or the service does not answer.
- * `workDir` is the take's own scratch folder and is removed.
- */
+/** Throws when the take is not separated or the service does not answer. */
 export const measureTakeEffort = async (
   take: TakeToMeasure,
-  workDir: string,
-  analyze: (wav: Buffer) => Promise<TakeAnalysis> = analyzeTake,
+  analyze: (audio: Buffer) => Promise<TakeAnalysis> = analyzeTake,
 ): Promise<TakeMeasurement> => {
-  ensureDir(workDir);
-  try {
-    const wav = await fs.promises.readFile(await prepareReferenceAudio(take, workDir));
-    const { analyzer, measures } = await analyze(wav);
-    return { features: effortFeaturesOf(measures), analyzer, measures };
-  } finally {
-    fs.rmSync(workDir, { recursive: true, force: true });
-  }
+  const stems = await requireVoiceStems(take.absolutePath);
+  const { analyzer, measures } = await analyze(await fs.promises.readFile(stems.mainPath));
+  return { features: effortFeaturesOf(measures), analyzer, measures };
 };

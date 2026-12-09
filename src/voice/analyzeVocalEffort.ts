@@ -2,7 +2,7 @@
  * Measure the vocal effort of a mod's original takes and store which lines
  * get an effort tag.
  *
- * Every take is decoded here and measured by the voice-fx service once (the
+ * Every take's clean voice is measured by the voice-fx service once (the
  * slow part — a base game has over a hundred thousand); a later run measures
  * only the takes it has not seen, or that another analyzer measured, and then
  * decides again for all of them, because one new take can move its speaker's
@@ -14,9 +14,6 @@
  * stopped or killed run is resumed by running it again. A stopped run does not
  * plan: the tags already in force stay until a run gets to the end.
  */
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { CONFIG } from '../config';
 import type { Tx } from '../db';
 import { gamePlugin } from '../games/registry';
@@ -172,43 +169,37 @@ export const analyzeModVocalEffort = async (
   const earlier = scope.length - pending.length;
   options.onProgress?.(earlier, scope.length);
   if (pending.length > 0) await requireEffortAnalyzer();
-  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-effort-'));
-  let measuredRun: MeasureTakesResult;
-  try {
-    measuredRun = await measureTakesInChunks({
-      pending,
-      workers: Math.max(1, Math.floor(options.workers ?? CONFIG.voiceEffortWorkers)),
-      chunkSize: options.chunkSize ?? DEFAULT_CHUNK_SIZE,
-      shouldCancel: options.shouldCancel,
-      measure: async (take, i) => {
-        const measured = await measureTakeEffort(take.entry, path.join(tempRoot, String(i)));
-        // A service replaced mid-run: its numbers are not the ones this run plans from.
-        if (measured.analyzer !== EFFORT_ANALYZER) throw new Error('measured by another analyzer');
-        return measured;
-      },
-      save: (chunk) =>
-        saveClipEffortFeatures(
-          db,
-          modId,
-          chunk.map(({ take, features: measured, analyzer, measures }) => ({
-            speakerKey: take.speakerKey,
-            lineKey: take.entry.lineKey,
-            variant: take.entry.variant,
-            originPlugin: take.entry.originPlugin,
-            features: measured,
-            analyzer,
-            measures,
-          })),
-        ),
-      onTake: (handled) => {
-        options.onProgress?.(earlier + handled, scope.length);
-        if (handled % 2000 === 0)
-          log(`Vocal effort #${modId}: ${handled}/${pending.length} takes measured`);
-      },
-    });
-  } finally {
-    fs.rmSync(tempRoot, { recursive: true, force: true });
-  }
+  const measuredRun: MeasureTakesResult = await measureTakesInChunks({
+    pending,
+    workers: Math.max(1, Math.floor(options.workers ?? CONFIG.voiceEffortWorkers)),
+    chunkSize: options.chunkSize ?? DEFAULT_CHUNK_SIZE,
+    shouldCancel: options.shouldCancel,
+    measure: async (take) => {
+      const measured = await measureTakeEffort(take.entry);
+      // A service replaced mid-run: its numbers are not the ones this run plans from.
+      if (measured.analyzer !== EFFORT_ANALYZER) throw new Error('measured by another analyzer');
+      return measured;
+    },
+    save: (chunk) =>
+      saveClipEffortFeatures(
+        db,
+        modId,
+        chunk.map(({ take, features: measured, analyzer, measures }) => ({
+          speakerKey: take.speakerKey,
+          lineKey: take.entry.lineKey,
+          variant: take.entry.variant,
+          originPlugin: take.entry.originPlugin,
+          features: measured,
+          analyzer,
+          measures,
+        })),
+      ),
+    onTake: (handled) => {
+      options.onProgress?.(earlier + handled, scope.length);
+      if (handled % 2000 === 0)
+        log(`Vocal effort #${modId}: ${handled}/${pending.length} takes measured`);
+    },
+  });
   result.measured = measuredRun.measured;
   result.failed = measuredRun.failed;
   if (measuredRun.cancelled) return { ...result, cancelled: true };
