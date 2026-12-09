@@ -221,6 +221,32 @@ describe('withHealthyDependency', () => {
     expect(request).toHaveBeenCalledTimes(1);
   });
 
+  it('runs a transport failure again when the service is already back at the probe', async () => {
+    const probe = jest.fn(async () => healthy);
+    const request = jest
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new TypeError('fetch failed'))
+      .mockResolvedValueOnce('sample');
+    const result = await runWithJobRuntime(makeRuntime(), () =>
+      withHealthyDependency('voice-design', request, deps(probe)),
+    );
+    expect(result).toBe('sample');
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('throws a transport failure that keeps coming while the service answers', async () => {
+    const probe = jest.fn(async () => healthy);
+    const request = jest.fn(async (): Promise<string> => {
+      throw new TypeError('fetch failed');
+    });
+    await expect(
+      runWithJobRuntime(makeRuntime(), () =>
+        withHealthyDependency('voice-design', request, deps(probe)),
+      ),
+    ).rejects.toThrow('fetch failed');
+    expect(request).toHaveBeenCalledTimes(4);
+  });
+
   it('runs the request once outside a job', async () => {
     const probe = jest.fn(async () => down);
     const request = jest.fn(async () => {

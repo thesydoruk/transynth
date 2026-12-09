@@ -6,6 +6,7 @@ import { formatDependencyWaitFailed, formatDependencyWaitRecovered } from './mes
 import { probeDependencyHealth, type HealthProbeResult } from './probes';
 import { signalServiceWant } from '../fleet/want';
 import { log } from '../logger';
+import { isServiceConnectionError } from '../services/pool';
 import { getSharedRedis } from '../../worker/src/core/connection';
 
 export type WaitForHealthyDeps = {
@@ -187,10 +188,18 @@ export const ensureDependencyHealthy = async (
 };
 
 /**
+ * A request that never reached the service (refused, reset, `fetch failed`) is run again
+ * this many times in a row even when the probe afterwards finds the service up: it may
+ * have come back between the failure and the probe. Past that the failure is thrown.
+ */
+const TRANSPORT_RETRIES_WHILE_UP = 3;
+
+/**
  * One request to a service, waiting for it first and again whenever the request fails
  * because the service went away mid-way (the host lost power, the fleet stopped it):
  * a failure while the service still answers its health probe is the request's own and
- * is thrown. Outside a job runtime the request runs once, as before.
+ * is thrown, unless it was a transport failure (see {@link TRANSPORT_RETRIES_WHILE_UP}).
+ * Outside a job runtime the request runs once, as before.
  */
 export const withHealthyDependency = async <T>(
   service: DependencyService,
@@ -199,13 +208,21 @@ export const withHealthyDependency = async <T>(
 ): Promise<T> => {
   const runtime = getJobRuntime();
   const probe = deps.probe ?? probeDependencyHealth;
+  let transportRetries = 0;
   while (true) {
     await ensureDependencyHealthy(service, deps);
     try {
       return await request();
     } catch (err) {
       if (!runtime || isAbortError(err) || runtime.signal.aborted) throw err;
-      if ((await probe(service)).ok) throw err;
+      if ((await probe(service)).ok) {
+        if (!isServiceConnectionError(err) || transportRetries >= TRANSPORT_RETRIES_WHILE_UP) {
+          throw err;
+        }
+        transportRetries += 1;
+      } else {
+        transportRetries = 0;
+      }
       log.warn('service went away during a request; waiting for it to return', {
         service,
         jobId: runtime.jobId,
