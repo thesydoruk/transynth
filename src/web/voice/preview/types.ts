@@ -1,3 +1,4 @@
+import type { SoundEvent } from '../../../voice/soundEvents/soundKinds';
 import type { SpeakerGender } from '../../../dialog';
 import type { VoiceSpeakerRefPick } from '../../../voice/voiceSpeakerRefs';
 import type { VoiceTtsSkipReason } from '../../../voice/prepareVoiceTtsText';
@@ -43,6 +44,11 @@ export type VoiceLinePreview = {
   effortOverride: EffortTagOverride | null;
   /** Measured effort against the speaker's calm baseline; null when not measured. */
   effortStrength: number | null;
+  /**
+   * Laughs, coughs, sighs, screams and shouts heard in the original take; empty when
+   * nothing was heard, null or absent when the take was not listened to.
+   */
+  soundEvents?: SoundEvent[] | null;
 };
 
 /** Speaker row for the voice navigator — counts only, no line payloads. */

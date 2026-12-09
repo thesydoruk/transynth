@@ -22,13 +22,21 @@ export const useSpeakerDesignedVoice = (opts: {
     loadingTrack: string | null;
     playUrl: (key: string, url: string, errorText: string) => void;
   };
-}): { hasVoice: boolean; panel: ReactNode; menuItems: CircularProgressButtonMenuItem[] } => {
+}): {
+  hasVoice: boolean;
+  /** The game is dubbed in designed voices. */
+  switchedOn: boolean;
+  panel: ReactNode;
+  menuItems: CircularProgressButtonMenuItem[];
+} => {
   const { modId, speakerKey, playback } = opts;
   const { t } = useTranslation();
   const state = useDesignedVoicesState(modId);
   const startConvert = useStartConvert();
-  if (!state || !speakerKey) return { hasVoice: false, panel: null, menuItems: [] };
+  if (!state || !speakerKey)
+    return { hasVoice: false, switchedOn: Boolean(state?.switchedOn), panel: null, menuItems: [] };
   return {
+    switchedOn: state.switchedOn,
     menuItems: convertMenuItems({
       state,
       speakerKey,

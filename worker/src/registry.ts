@@ -14,6 +14,7 @@ import { skipDetectHandler } from './jobs/skipDetect/handler';
 import { tmApplyHandler } from './jobs/tmApply/handler';
 import { voiceGenerateHandler } from './jobs/voice/handler';
 import { voiceEffortHandler } from './jobs/voiceEffort/handler';
+import { voiceSoundEventsHandler } from './jobs/voiceSoundEvents/handler';
 import { voiceConvertHandler } from './jobs/voiceConvert/handler';
 import { voiceSeparateHandler } from './jobs/voiceSeparate/handler';
 import { voiceDesignHandler } from './jobs/voiceDesign/handler';
@@ -34,6 +35,7 @@ const handlers: Record<JobKind, JobHandler> = {
   'gender-detect': genderDetectHandler,
   'voice-generate': voiceGenerateHandler,
   'voice-effort': voiceEffortHandler,
+  'voice-sound-events': voiceSoundEventsHandler,
   'voice-convert': voiceConvertHandler,
   'voice-separate': voiceSeparateHandler,
   'voice-design': voiceDesignHandler,

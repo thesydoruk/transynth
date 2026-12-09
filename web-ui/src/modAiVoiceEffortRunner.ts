@@ -44,31 +44,36 @@ const attachToRunning = async (modId: number): Promise<boolean> => {
   return true;
 };
 
-export const startModVoiceEffort = async (modId: number): Promise<void> => {
+export const startModVoiceEffort = async (modId: number, speakerKey?: string): Promise<void> => {
   if (isActive(getModAiJob(modId, KIND)) || inFlight.has(modId)) return;
   inFlight.add(modId);
   jobIdByMod.delete(modId);
   upsertModAiJob(modId, KIND, { status: 'running', jobId: null, done: 0, total: 0, error: null });
 
   try {
-    const snapshot = await api.voiceEffortAnalysis.start(modId, (event) => {
-      if (event.type === 'started') {
-        jobIdByMod.set(modId, event.jobId);
-        upsertModAiJob(modId, KIND, {
-          status: isStopHeld(modId) ? 'stopping' : 'running',
-          jobId: event.jobId,
-          done: 0,
-          total: event.total,
-        });
-      }
-      if (event.type === 'progress') {
-        upsertModAiJob(modId, KIND, {
-          status: isStopHeld(modId) ? getModAiJob(modId, KIND).status : 'running',
-          done: event.done,
-          total: event.total,
-        });
-      }
-    });
+    const snapshot = await api.voiceEffortAnalysis.start(
+      modId,
+      (event) => {
+        if (event.type === 'started') {
+          jobIdByMod.set(modId, event.jobId);
+          upsertModAiJob(modId, KIND, {
+            status: isStopHeld(modId) ? 'stopping' : 'running',
+            jobId: event.jobId,
+            done: 0,
+            total: event.total,
+          });
+        }
+        if (event.type === 'progress') {
+          upsertModAiJob(modId, KIND, {
+            status: isStopHeld(modId) ? getModAiJob(modId, KIND).status : 'running',
+            done: event.done,
+            total: event.total,
+          });
+        }
+      },
+      undefined,
+      speakerKey,
+    );
     if (snapshot) {
       upsertModAiJob(modId, KIND, {
         status: snapshot.status,

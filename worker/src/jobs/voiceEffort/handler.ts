@@ -13,6 +13,8 @@ export type VoiceEffortJobParams = {
   modName?: string | null;
   /** Takes decoded and measured at once; `VOICE_EFFORT_WORKERS` when left out. */
   workers?: number;
+  /** Measure one speaker's takes only. */
+  speakerKey?: string | null;
 };
 
 export const voiceEffortHandler: JobHandler = async (db, ctx) => {
@@ -24,6 +26,7 @@ export const voiceEffortHandler: JobHandler = async (db, ctx) => {
         jobId: ctx.jobId,
         modId: ctx.data.modId!,
         workers: params.workers,
+        speakerKey: params.speakerKey ?? undefined,
         isCancelled: ctx.isCancelled,
       },
       onEvent,

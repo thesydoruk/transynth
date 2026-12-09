@@ -23,6 +23,8 @@ export interface VoiceLineRowProps {
   regenerateOpen: boolean;
   /** The speaker has a designed voice, so the line may have a clip in it. */
   designedVoice?: boolean;
+  /** False where the reference is not a chosen line (designed voices). */
+  canSetReference?: boolean;
   /** The playback row in stage order; without it the row's own buttons stand alone. */
   stages?: (slots: VoiceRowSlots) => ReactNode;
   /** Vocal-effort tagging: unset for a game that never tags lines. */
@@ -57,6 +59,7 @@ export const VoiceLineRow = ({
   flashed = false,
   regenerateOpen,
   designedVoice = false,
+  canSetReference = true,
   stages,
   effort,
   onFocus,
@@ -207,7 +210,7 @@ export const VoiceLineRow = ({
                 : t('modEditor.voiceGenerateBtn')}
             </button>
           )}
-          {canBeReference && (!skipReason || line.isReference) && (
+          {canSetReference && canBeReference && (!skipReason || line.isReference) && (
             <button
               type="button"
               className={`${styles.action} ${line.isReference ? styles.actionActive : ''}`}

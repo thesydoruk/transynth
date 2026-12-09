@@ -45,7 +45,13 @@ type Analyze = (
 
 export const runVoiceEffortJob = async (
   db: Tx,
-  opts: { jobId: number; modId: number; workers?: number; isCancelled: () => boolean },
+  opts: {
+    jobId: number;
+    modId: number;
+    workers?: number;
+    speakerKey?: string;
+    isCancelled: () => boolean;
+  },
   onEvent: (event: VoiceEffortProgressEvent) => void,
   analyze: Analyze = analyzeModVocalEffort,
   now: () => number = Date.now,
@@ -72,6 +78,7 @@ export const runVoiceEffortJob = async (
   try {
     const result = await analyze(db, modId, {
       workers: opts.workers,
+      speakerKey: opts.speakerKey,
       shouldCancel: opts.isCancelled,
       log: (message) => log.info(`[Vocal effort mod #${modId}] job #${jobId} ${message}`),
       onProgress: (done, total) => {

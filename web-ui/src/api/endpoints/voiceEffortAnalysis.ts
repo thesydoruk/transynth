@@ -70,17 +70,21 @@ const readEffortStream = async (
 };
 
 export const voiceEffortAnalysisEndpoints = {
-  /** Start measuring the mod's original takes; progress arrives as SSE events. */
+  /**
+   * Start measuring the mod's original takes, or one speaker's; progress
+   * arrives as SSE events.
+   */
   async start(
     modId: number,
     onEvent?: (event: VoiceEffortStreamEvent) => void,
     signal?: AbortSignal,
+    speakerKey?: string,
   ): Promise<VoiceEffortJobSnapshot | null> {
     const response = await fetch(`${BASE}/api/mods/${modId}/voice-effort`, {
       credentials: 'include',
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: '{}',
+      body: JSON.stringify(speakerKey ? { speakerKey } : {}),
       signal,
     });
     if (!response.ok || !response.body) {

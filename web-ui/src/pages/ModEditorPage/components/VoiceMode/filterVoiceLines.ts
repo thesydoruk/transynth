@@ -22,11 +22,18 @@ export const applyVoiceStatusMatch = (
 /** Lines with a vocal-effort tag in force — the ones TTS hears shouted or loud. */
 export const hasEffortTag = (line: VoiceLinePreview): boolean => lineEffortTag(line) !== null;
 
+/** The original holds a laugh, cough, sigh, scream or shout the line's text does not mention. */
+export const hasUnremarkedSound = (line: VoiceLinePreview): boolean =>
+  (line.soundEvents ?? []).some((event) => !event.remarked);
+
 export type VoiceLineCounts = {
   total: number;
   needsTranslation: number;
   needsVoice: number;
   effortTagged: number;
+  /** Lines whose original has been listened to for sounds. */
+  soundsListened: number;
+  unremarkedSound: number;
 };
 
 export const voiceLineCounts = (lines: VoiceLinePreview[]): VoiceLineCounts => ({
@@ -34,6 +41,8 @@ export const voiceLineCounts = (lines: VoiceLinePreview[]): VoiceLineCounts => (
   needsTranslation: lines.filter(needsTranslation).length,
   needsVoice: lines.filter((line) => line.canGenerateVoice).length,
   effortTagged: lines.filter(hasEffortTag).length,
+  soundsListened: lines.filter((line) => line.soundEvents != null).length,
+  unremarkedSound: lines.filter(hasUnremarkedSound).length,
 });
 
 export const selectVisibleVoiceLines = (
@@ -45,6 +54,7 @@ export const selectVisibleVoiceLines = (
   if (filter === 'needsTranslation') filtered = lines.filter(needsTranslation);
   else if (filter === 'needsVoice') filtered = lines.filter((line) => line.canGenerateVoice);
   else if (filter === 'effortTagged') filtered = lines.filter(hasEffortTag);
+  else if (filter === 'unremarkedSound') filtered = lines.filter(hasUnremarkedSound);
   const query = find.trim().toLowerCase();
   if (!query) return filtered;
   return filtered.filter(

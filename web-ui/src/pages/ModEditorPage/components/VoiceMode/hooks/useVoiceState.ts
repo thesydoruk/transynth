@@ -1,6 +1,11 @@
 import { useState } from 'react';
 
-export type VoiceLineFilter = 'all' | 'needsTranslation' | 'needsVoice' | 'effortTagged';
+export type VoiceLineFilter =
+  | 'all'
+  | 'needsTranslation'
+  | 'needsVoice'
+  | 'effortTagged'
+  | 'unremarkedSound';
 
 /** Local UI state for the voice editor: speaker pick, search, and line filters. */
 export const useVoiceState = () => {

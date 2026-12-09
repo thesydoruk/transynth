@@ -1,5 +1,6 @@
 import type { Tx } from '../../../db';
 import { log } from '../../../logger';
+import { loadSpeakerSoundEvents } from '../../../voice/soundEvents/soundEventStore';
 import { loadSpeakerClipEffort } from '../../../voice/voiceEffortStore';
 import { voiceSynthesisStateKey } from '../../../voice/voiceSynthesisState';
 import { getVoiceListContext } from './voiceListContext';
@@ -24,11 +25,12 @@ export const listVoiceLinesForSpeaker = async (
   if (!loaded.ok) return loaded;
 
   const effort = await loadSpeakerClipEffort(db, modId, normalizedKey);
+  const sounds = await loadSpeakerSoundEvents(db, modId, normalizedKey);
   const lines = sortVoiceLines(
     loaded.voiceFiles
       .filter((entry) => loaded.speakerKeyOf(entry) === normalizedKey)
-      .map((entry) =>
-        buildVoiceLinePreview(
+      .map((entry) => ({
+        ...buildVoiceLinePreview(
           loaded,
           entry,
           normalizedKey,
@@ -44,7 +46,11 @@ export const listVoiceLinesForSpeaker = async (
             ),
           ),
         ),
-      ),
+        soundEvents:
+          sounds.get(
+            voiceSynthesisStateKey(normalizedKey, entry.lineKey, entry.variant, entry.originPlugin),
+          ) ?? null,
+      })),
   );
 
   if (lines.length === 0) {

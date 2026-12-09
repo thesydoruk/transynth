@@ -44,6 +44,8 @@ export const JOB_KIND_SPECS: Record<JobKind, JobKindSpec> = {
   // Decodes original takes with ffmpeg and has voice-fx measure them: CPU work, and
   // `voice-fx` is an extra it waits for itself (the fleet keeps it up), not demand.
   'voice-effort': { queue: 'cpu', needs: [] },
+  // Every take through audio-intel's sound-event model (Whisper runs along): its queue.
+  'voice-sound-events': { queue: 'asr', needs: ['asr'] },
   // Designed voices. Each has a queue of its own, so the fleet sees demand for exactly the
   // service the waiting job calls: neither fits on the card beside Fish Speech, and a
   // queue shared with `voice-generate` would want both at once and get neither.

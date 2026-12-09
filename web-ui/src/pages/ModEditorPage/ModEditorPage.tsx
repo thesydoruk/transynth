@@ -46,8 +46,13 @@ export const ModEditorPage = () => {
   } = useModEditorPage();
 
   const [resynthOpen, setResynthOpen] = useState(false);
-  const modVoiceMenu = useModVoiceMenuExtras(modId, filter.srcLang, filter.targetLang);
   const { mod, strings, stats, sigs, suggestions, qaIssues, history, isLoading } = editorQueries;
+  const modVoiceMenu = useModVoiceMenuExtras(
+    modId,
+    filter.srcLang,
+    filter.targetLang,
+    mod?.game ?? gameId ?? '',
+  );
   const total = strings?.total ?? 0;
   const capabilities = useEditorCapabilities(mod?.game ?? gameId);
   const pageMode = clampEditorPageMode(filter.pageMode, capabilities);

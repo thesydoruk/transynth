@@ -4,6 +4,7 @@ import type { VoiceEffortChoice, VoiceLinePreview } from '../../../../../../api'
 import { playTrackKey, type PlayKind } from '../../voiceLineKeys';
 import { VoiceSimilarityScore } from '../../../VoiceSimilarityScore';
 import { VoiceEffortBadge } from './VoiceEffortBadge';
+import { VoiceSoundBadges } from './VoiceSoundBadges';
 import colors from '../../stageColors.module.scss';
 import styles from './VoiceLineRow.module.scss';
 
@@ -94,6 +95,7 @@ export const voiceRowSlots = ({
             onChoose={effort.onChoose}
           />
         )}
+        <VoiceSoundBadges line={line} />
       </>
     ),
   };

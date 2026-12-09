@@ -1,0 +1,1 @@
+export { VoiceSoundEventsPanel } from './VoiceSoundEventsPanel';

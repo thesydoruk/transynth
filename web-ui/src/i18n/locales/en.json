@@ -351,7 +351,7 @@
     "aiVoiceGenerateMissing": "Missing only",
     "aiVoiceGenerateAll": "Regenerate all",
     "aiVoiceGenerateLowSimilarity": "Low similarity…",
-    "aiVoiceAnalyzeEffort": "Analyze vocal effort",
+    "aiVoiceAnalyzeEffort": "Detect shouting and whispers",
     "aiVoiceEffort": "Vocal effort analysis",
     "aiVoiceEffortRunning": "Analyzing vocal effort…",
     "voiceEffortResult": {
@@ -537,8 +537,8 @@
     "voiceInheritedTitle": "Inherited audio from {{source}}",
     "voiceOrphanBadge": "no record",
     "voiceOrphanTitle": "Audio without a dialogue record — the line was cut after the voice archives were built, so there is nothing to translate or dub.",
-    "voiceRefHint": "The selected line is used as the XTTS reference for all lines of this character.",
-    "voiceRefHintEmpty": "Pick one line as the TTS reference — otherwise the system auto-selects when it hits a line too short for same-line reference.",
+    "voiceRefHint": "The reference is the line's own original. The chosen line is added only to very short lines (up to 1.2 s) and replaces too long ones (over 29 s).",
+    "voiceRefHintEmpty": "The reference is the line's own original. You can pick a line for very short (up to 1.2 s) and too long (over 29 s) lines; otherwise the system picks one.",
     "voiceRefSaving": "…",
     "voiceRefError": "Failed to save reference",
     "translateDone": "{{count}} string(s) auto-translated.",
@@ -549,7 +549,10 @@
     "referencePromoted": "{{count}} translation(s) added to the reference base.",
     "referencePromotedNone": "Nothing to promote: only reviewed and human translations become reference.",
     "showDraftsAction": "Show drafts",
-    "backToGame": "Back to the game’s mods"
+    "backToGame": "Back to the game’s mods",
+    "voiceRefHintSpeaker": "The chosen line is the reference for all of this character's lines.",
+    "voiceRefHintSpeakerEmpty": "Pick a reference line for all of this character's lines; otherwise the system picks one.",
+    "voiceRefHintDesigned": "The reference is the line in the new voice; for short and too long lines, the voice sample."
   },
   "dialogs": {
     "scope": {
@@ -787,7 +790,8 @@
       "all": "All",
       "needsTranslation": "No translation",
       "needsVoice": "Needs dubbing",
-      "effortTagged": "With effort tag"
+      "effortTagged": "With effort tag",
+      "unremarkedSound": "Sound without a remark"
     },
     "findPlaceholder": "Find in lines…",
     "hiddenLines": "{{count}} lines hidden by filter",
@@ -852,6 +856,36 @@
       "failed": "Voice separation failed: {{error}}",
       "cancelled": "Voice separation stopped",
       "done": "Voice separated in {{separated}} (already {{already}}), failed {{failed}}; speaker uncertain {{uncertain}}, another voice {{other}}",
+      "stop": "Stop"
+    },
+    "sounds": {
+      "title": "Sounds in the original",
+      "menu": "Detect sounds (laughs, coughs, sighs)",
+      "waiting": "Sound detection queued…",
+      "running": "Sound detection {{done}} / {{total}}",
+      "failed": "Sound detection failed: {{error}}",
+      "cancelled": "Sound detection stopped",
+      "done": "Listened to {{listened}}: with a sound {{withSounds}}, unremarked {{unremarked}}, failed {{failed}}",
+      "stop": "Stop",
+      "filter": "Sound without a remark",
+      "filterTitle": "Lines whose original has a laugh, cough, sigh or scream the text does not mention",
+      "badgeTitle": "{{label}} {{start}}–{{end}} s, confidence {{score}}",
+      "remarked": "in the remark",
+      "kind": {
+        "laugh": "laugh",
+        "cough": "cough",
+        "sigh": "sigh",
+        "scream": "scream",
+        "shout": "shout"
+      }
+    },
+    "effortJob": {
+      "title": "Shouting and whispers",
+      "waiting": "Shout and whisper detection queued…",
+      "running": "Shout and whisper detection {{done}} / {{total}}",
+      "done": "Shouting and whispers detected",
+      "failed": "Shout and whisper detection failed: {{error}}",
+      "cancelled": "Shout and whisper detection stopped",
       "stop": "Stop"
     }
   },

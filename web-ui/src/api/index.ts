@@ -38,6 +38,7 @@ import { voiceEffortEndpoints } from './endpoints/voiceEffort';
 import { voiceTakesEndpoints } from './endpoints/voiceTakes';
 import { designedVoicesEndpoints } from './endpoints/designedVoices';
 import { voiceStemsEndpoints } from './endpoints/voiceStems';
+import { voiceSoundEventsEndpoints } from './endpoints/voiceSoundEvents';
 import { modAiJobsEndpoints } from './endpoints/modAiJobs';
 import { exportsEndpoints } from './endpoints/exports';
 import { vortexEndpoints } from './endpoints/vortex';
@@ -74,6 +75,7 @@ export const api = {
   voiceTakes: voiceTakesEndpoints,
   designedVoices: designedVoicesEndpoints,
   voiceStems: voiceStemsEndpoints,
+  voiceSoundEvents: voiceSoundEventsEndpoints,
   modAiJobs: modAiJobsEndpoints,
   exports: exportsEndpoints,
   vortex: vortexEndpoints,

@@ -71,6 +71,12 @@ export type AnalyzeVocalEffortOptions = {
   workers?: number;
   /** Measure every take again instead of only the new ones. */
   force?: boolean;
+  /**
+   * Measure only this speaker's takes (any case). The tags are still planned
+   * over every measured take of the mod: each speaker is judged against their
+   * own calm lines, so the others' tags do not change.
+   */
+  speakerKey?: string;
   log?: (message: string) => void;
   /**
    * Takes with a measurement out of all the mod's takes: first with what earlier
@@ -158,9 +164,13 @@ export const analyzeModVocalEffort = async (
   const features = options.force
     ? new Map<string, EffortFeatures | null>()
     : await loadClipEffortFeatures(db, modId);
-  const pending = [...takes].filter(([key]) => !features.has(key));
-  const earlier = takes.size - pending.length;
-  options.onProgress?.(earlier, takes.size);
+  const only = options.speakerKey?.trim().toLowerCase();
+  const scope = only
+    ? [...takes].filter(([, take]) => take.speakerKey.toLowerCase() === only)
+    : [...takes];
+  const pending = scope.filter(([key]) => !features.has(key));
+  const earlier = scope.length - pending.length;
+  options.onProgress?.(earlier, scope.length);
   if (pending.length > 0) await requireEffortAnalyzer();
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-effort-'));
   let measuredRun: MeasureTakesResult;
@@ -191,7 +201,7 @@ export const analyzeModVocalEffort = async (
           })),
         ),
       onTake: (handled) => {
-        options.onProgress?.(earlier + handled, takes.size);
+        options.onProgress?.(earlier + handled, scope.length);
         if (handled % 2000 === 0)
           log(`Vocal effort #${modId}: ${handled}/${pending.length} takes measured`);
       },

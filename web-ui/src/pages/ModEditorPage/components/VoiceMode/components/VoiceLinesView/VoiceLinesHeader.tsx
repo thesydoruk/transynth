@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import type { VoiceReferenceMode } from '../../hooks/useVoiceReferenceMode';
 import {
   CircularProgressButton,
   type CircularProgressButtonMenuItem,
@@ -18,6 +19,8 @@ export interface VoiceLinesHeaderProps {
   /** Lines of {@link total} that have no dialogue record and cannot be dubbed. */
   orphans: number;
   hasReference: boolean;
+  /** Which reference synthesis takes; the hint under the header says so. */
+  referenceMode?: VoiceReferenceMode;
   filter: VoiceLineFilter;
   onFilterChange: (filter: VoiceLineFilter) => void;
   counts: VoiceLineCounts;
@@ -40,6 +43,12 @@ export interface VoiceLinesHeaderProps {
   onVoiceStop: () => void;
 }
 
+const REFERENCE_HINTS: Record<VoiceReferenceMode, readonly [string, string]> = {
+  line: ['modEditor.voiceRefHintEmpty', 'modEditor.voiceRefHint'],
+  speaker: ['modEditor.voiceRefHintSpeakerEmpty', 'modEditor.voiceRefHintSpeaker'],
+  designed: ['modEditor.voiceRefHintDesigned', 'modEditor.voiceRefHintDesigned'],
+};
+
 const resolveTone = (entry: ModAiJobEntry): CircularProgressButtonTone => {
   if (entry.status === 'failed') return 'danger';
   if (entry.status === 'completed') return 'success';
@@ -60,6 +69,7 @@ export const VoiceLinesHeader = ({
   total,
   orphans,
   hasReference,
+  referenceMode = 'line',
   filter,
   onFilterChange,
   counts,
@@ -90,6 +100,9 @@ export const VoiceLinesHeader = ({
     { value: 'needsTranslation', count: counts.needsTranslation },
     { value: 'needsVoice', count: counts.needsVoice },
     ...(showEffortFilter ? [{ value: 'effortTagged' as const, count: counts.effortTagged }] : []),
+    ...(counts.soundsListened > 0
+      ? [{ value: 'unremarkedSound' as const, count: counts.unremarkedSound }]
+      : []),
   ];
 
   const voiceMenuItems: CircularProgressButtonMenuItem[] = [
@@ -196,9 +209,7 @@ export const VoiceLinesHeader = ({
         />
       </div>
 
-      <p className={styles.refHint}>
-        {hasReference ? t('modEditor.voiceRefHint') : t('modEditor.voiceRefHintEmpty')}
-      </p>
+      <p className={styles.refHint}>{t(REFERENCE_HINTS[referenceMode][hasReference ? 1 : 0])}</p>
 
       {hiddenLineCount > 0 && (
         <p className={styles.hiddenNote}>{t('voice.hiddenLines', { count: hiddenLineCount })}</p>

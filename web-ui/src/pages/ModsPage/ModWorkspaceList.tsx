@@ -12,6 +12,7 @@ import { startModAiSkipDetect, stopModAiSkipDetect } from '../../modAiSkipDetect
 import { toggleModAiGenderDetect, stopModAiGenderDetect } from '../../modAiGenderDetectRunner';
 import { VoiceResynthDialog } from '../../components/VoiceResynthDialog';
 import { useStartVoiceSeparate } from '../../hooks/useStartVoiceSeparate';
+import { useStartVoiceSoundEvents } from '../../hooks/useStartVoiceSoundEvents';
 import { useGameInfo } from '../../hooks/useGameInfo';
 import { startModVoiceEffort, stopModVoiceEffort } from '../../modAiVoiceEffortRunner';
 import { ModWorkspaceRow } from './ModWorkspaceRow';
@@ -41,6 +42,7 @@ export const ModWorkspaceList = ({ mods }: { mods: Mod[] }) => {
   const groups = groupModVersions(mods);
   const [resynthModId, setResynthModId] = useState<number | null>(null);
   const startSeparate = useStartVoiceSeparate();
+  const startSounds = useStartVoiceSoundEvents();
   // The analysis needs the game's line directions; the plugin says whether it has them.
   const analyzesEffort = useGameInfo(gameId).game?.vocalEffort === true;
 
@@ -104,6 +106,7 @@ export const ModWorkspaceList = ({ mods }: { mods: Mod[] }) => {
             label: t('voice.separate.menu'),
             onClick: () => startSeparate(mod.id, srcLang, targetLang),
           },
+          { label: t('voice.sounds.menu'), onClick: () => startSounds(mod.id) },
         ]}
         onAiVoiceStop={() => void stopModAiVoice(mod.id, getModAiJob(mod.id, 'voice').jobId)}
         onAiVoiceAnalyzeEffort={analyzesEffort ? () => void startModVoiceEffort(mod.id) : undefined}

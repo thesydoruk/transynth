@@ -1080,6 +1080,27 @@ CREATE TABLE IF NOT EXISTS voice_source_stems (
   PRIMARY KEY (source_sha1, version)
 );
 
+-- ── Sound events heard in original takes ────────────────────────────────────
+-- What audio-intel's sound-event model (BEATs, AudioSet strong labels) heard in a take:
+-- laughs, coughs, sighs, screams and shouts, with times and the model's confidence.
+-- `events` is an array of {kind, label, start, end, score, remarked}; `remarked` says
+-- the line's text or actor note already mentions that sound. An empty array is a take
+-- analyzed with nothing found. `source` says what was sent: the separated voice, or the
+-- original file when the take had none. Nothing here reaches synthesis.
+CREATE TABLE IF NOT EXISTS voice_clip_sound_events (
+  mod_id        INTEGER NOT NULL REFERENCES mods(id) ON DELETE CASCADE,
+  origin_plugin TEXT NOT NULL DEFAULT '',
+  speaker_key   TEXT NOT NULL,
+  line_key      TEXT NOT NULL,
+  variant       INTEGER NOT NULL CHECK (variant >= 1),
+  events        JSONB NOT NULL DEFAULT '[]'::jsonb,
+  model         TEXT NOT NULL,
+  min_score     REAL NOT NULL,
+  source        TEXT NOT NULL CHECK (source IN ('voice', 'original')),
+  analyzed_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (mod_id, origin_plugin, speaker_key, line_key, variant)
+);
+
 -- ── Narrator gender (BOOK/TERM/NOTE) ─────────────────────────────────────────
 ALTER TABLE records ADD COLUMN IF NOT EXISTS narrator_gender TEXT;
 ALTER TABLE records ADD COLUMN IF NOT EXISTS narrator_gender_source TEXT;

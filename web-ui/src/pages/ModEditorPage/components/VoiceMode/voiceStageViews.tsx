@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import type { VoiceLinePreview } from '../../../../api';
 import { VoiceSeparatePanel } from './components/VoiceSeparatePanel';
+import { VoiceSoundEventsPanel } from './components/VoiceSoundEventsPanel';
+import { VoiceEffortJobPanel } from './components/VoiceEffortJobPanel';
 import { VoiceStageButtons } from './components/VoiceStageButtons';
 import type { VoiceRowSlots } from './components/VoiceLinesView/VoiceLineRow';
 import type { useVoicePlayback } from './hooks/useVoicePlayback';
@@ -21,6 +23,8 @@ export const voiceStageViews = (opts: {
       <>
         {opts.designedVoice.panel}
         <VoiceSeparatePanel modId={modId} />
+        <VoiceSoundEventsPanel modId={modId} />
+        <VoiceEffortJobPanel modId={modId} />
       </>
     ),
     renderStages: (line: VoiceLinePreview, slots: VoiceRowSlots) => (

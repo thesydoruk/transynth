@@ -81,3 +81,30 @@ describe('selectVisibleVoiceLines', () => {
     expect(hasEffortTag(legacy as VoiceLinePreview)).toBe(false);
   });
 });
+
+describe('unremarkedSound', () => {
+  const laugh = (remarked: boolean) => ({
+    kind: 'laugh' as const,
+    label: 'Laughter',
+    start: 0.2,
+    end: 0.9,
+    score: 0.7,
+    remarked,
+  });
+  const lines = [
+    line({ stringId: 1, soundEvents: [laugh(false)] }),
+    line({ stringId: 2, soundEvents: [laugh(true)] }),
+    line({ stringId: 3, soundEvents: [] }),
+    line({ stringId: 4 }),
+  ];
+
+  it('keeps lines with a sound the text does not mention', () => {
+    expect(selectVisibleVoiceLines(lines, 'unremarkedSound', '').map((l) => l.stringId)).toEqual([
+      1,
+    ]);
+  });
+
+  it('counts listened lines apart from lines never listened to', () => {
+    expect(voiceLineCounts(lines)).toMatchObject({ soundsListened: 3, unremarkedSound: 1 });
+  });
+});

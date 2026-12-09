@@ -25,6 +25,7 @@ const STALL_FAIL = /stalled more than allowable limit/i;
 const RESUMED_KINDS: readonly JobKind[] = [
   'voice-generate',
   'voice-effort',
+  'voice-sound-events',
   'voice-convert',
   'voice-separate',
 ];

@@ -1,3 +1,4 @@
+import type { VoiceSoundEvent } from './voiceSoundEvents';
 import type { SpeakerGender } from './dialogs';
 
 /** One RAG reference example shown in the editor's "RAG examples" panel. */
@@ -72,6 +73,8 @@ export type VoiceLinePreview = {
   effortOverride: VoiceEffortOverride | null;
   /** Measured effort against the speaker's calm baseline; null when not measured. */
   effortStrength: number | null;
+  /** Sounds heard in the original; empty when none, null/absent when not listened to. */
+  soundEvents?: VoiceSoundEvent[] | null;
 };
 
 export type VoiceEffortTag = 'shouting' | 'loud' | 'whisper';

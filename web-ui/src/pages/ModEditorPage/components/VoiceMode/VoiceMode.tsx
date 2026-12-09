@@ -23,6 +23,7 @@ import { voiceLineHandlers } from './hooks/voiceLineHandlers';
 import { useVoiceLineView } from './hooks/useVoiceLineView';
 import { useVoiceNavigatorWidth } from './hooks/useVoiceNavigatorWidth';
 import { useSpeakerVoiceMenuExtras } from './hooks/useSpeakerVoiceMenuExtras';
+import { useVoiceReferenceMode } from './hooks/useVoiceReferenceMode';
 import { voiceStageViews } from './voiceStageViews';
 import { useVoicePlayback } from './hooks/useVoicePlayback';
 import { useSpeakerVoiceGenerate } from './hooks/useSpeakerVoiceGenerate';
@@ -118,8 +119,10 @@ export const VoiceMode = ({
     playback,
   });
   const stageViews = voiceStageViews({ modId, targetLang, designedVoice, playback });
+  const referenceMode = useVoiceReferenceMode(designedVoice.switchedOn);
   const voiceMenuExtras = useSpeakerVoiceMenuExtras({
     modId,
+    gameId,
     speakerKey: data.activeKey,
     srcLang,
     targetLang,
@@ -231,6 +234,7 @@ export const VoiceMode = ({
           total={headerCounts.total}
           orphans={headerCounts.orphans}
           hasReference={Boolean(data.activeSpeaker?.referencePick)}
+          referenceMode={referenceMode}
           lines={visibleLines}
           hiddenLineCount={hiddenLineCount}
           filter={lineFilter}

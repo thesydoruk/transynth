@@ -1,0 +1,15 @@
+.badge {
+  padding: 0 6px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+  border-radius: 8px;
+  color: hsl(285 70% 78%);
+  background: hsl(285 40% 28% / 0.55);
+  cursor: default;
+}
+
+.remarked {
+  opacity: 0.45;
+}

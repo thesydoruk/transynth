@@ -81,6 +81,7 @@ await migrateJobsToDedicatedQueues();
 if (
   servedIds.includes('tts') ||
   servedIds.includes(queueIdForKind('voice-effort')) ||
+  servedIds.includes(queueIdForKind('voice-sound-events')) ||
   servedIds.includes(queueIdForKind('voice-convert')) ||
   servedIds.includes(queueIdForKind('voice-separate'))
 ) {

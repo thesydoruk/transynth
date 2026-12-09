@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useTranslation } from 'react-i18next';
+import type { VoiceReferenceMode } from '../../hooks/useVoiceReferenceMode';
 import type { CircularProgressButtonMenuItem } from '../../../../../../components/CircularProgressButton';
 import type { VoiceEffortChoice, VoiceLinePreview } from '../../../../../../api';
 import type { ModAiJobEntry } from '../../../../../../modAiJobsStore';
@@ -33,6 +34,7 @@ export interface VoiceLinesViewProps {
   /** Lines of {@link total} that have no dialogue record and cannot be dubbed. */
   orphans: number;
   hasReference: boolean;
+  referenceMode?: VoiceReferenceMode;
   lines: VoiceLinePreview[];
   hiddenLineCount: number;
   filter: VoiceLineFilter;
@@ -86,6 +88,7 @@ export const VoiceLinesView = ({
   total,
   orphans,
   hasReference,
+  referenceMode = 'line',
   lines,
   hiddenLineCount,
   filter,
@@ -148,6 +151,7 @@ export const VoiceLinesView = ({
         total={total}
         orphans={orphans}
         hasReference={hasReference}
+        referenceMode={referenceMode}
         filter={filter}
         onFilterChange={onFilterChange}
         counts={counts}
@@ -203,6 +207,7 @@ export const VoiceLinesView = ({
                       regenerateLine.variant === line.variant
                     }
                     designedVoice={designedVoice}
+                    canSetReference={referenceMode !== 'designed'}
                     stages={renderStages && ((slots) => renderStages(line, slots))}
                     effort={
                       effort && {
