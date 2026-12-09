@@ -40,6 +40,8 @@ class Settings:
     #: Pitch is searched in this range (Hz); it covers adult speech with margin.
     pitch_fmin: float = 60.0
     pitch_fmax: float = 600.0
+    #: Processes that measure pitch; a batch of 24 samples is measured 24 at once at most.
+    pitch_workers: int = 12
     bf16: bool = True
 
     @staticmethod
@@ -54,5 +56,6 @@ class Settings:
             embed_batch=int(_env("VOICE_DESIGN_EMBED_BATCH", str(d.embed_batch))),
             batch_wait_ms=int(_env("VOICE_DESIGN_BATCH_WAIT_MS", str(d.batch_wait_ms))),
             max_queue=int(_env("VOICE_DESIGN_MAX_QUEUE", str(d.max_queue))),
+            pitch_workers=max(1, int(_env("VOICE_DESIGN_PITCH_WORKERS", str(d.pitch_workers)))),
             bf16=_env("VOICE_DESIGN_BF16", "1") not in ("0", "false", "no"),
         )
