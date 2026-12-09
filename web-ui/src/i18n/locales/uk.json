@@ -359,6 +359,8 @@
     "aiVoiceAnalyzeEffort": "Визначити крик і шепіт",
     "aiVoiceEffort": "Аналіз голосового зусилля",
     "aiVoiceEffortRunning": "Аналіз голосового зусилля…",
+    "aiVoiceSeparateRunning": "Відокремлення голосу…",
+    "aiVoiceConvertRunning": "Перетворення голосу…",
     "voiceEffortResult": {
       "title": "Голосове зусилля: {{mod}}",
       "takes": "Оригінальних дублів",

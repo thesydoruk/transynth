@@ -166,7 +166,9 @@ export type ModAiJobKind =
   | 'skip-detect'
   | 'gender-detect'
   | 'voice'
-  | 'voice-effort';
+  | 'voice-effort'
+  | 'voice-separate'
+  | 'voice-convert';
 export type ModTranslateMode = 'tm' | 'llm';
 
 export type ActiveModAiJob = {

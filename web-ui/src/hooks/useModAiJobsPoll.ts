@@ -66,6 +66,12 @@ const fetchTerminalStatus = async (
       }
       return snap.status === 'running' ? null : snap.status;
     }
+    if (kind === 'voice-separate' || kind === 'voice-convert') {
+      const snap = await (kind === 'voice-separate'
+        ? api.voiceStems.job(jobId)
+        : api.designedVoices.job(jobId));
+      return snap.status === 'running' ? null : snap.status;
+    }
     if (kind === 'gender-detect') {
       const snap = await api.llmGenderDetect.status(jobId);
       return snap.status === 'running' ? null : snap.status;

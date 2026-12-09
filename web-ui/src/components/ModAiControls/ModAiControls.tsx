@@ -7,6 +7,12 @@ import {
   type CircularProgressButtonTone,
 } from '../CircularProgressButton';
 import type { ModAiJobEntry } from '../../modAiJobsStore';
+import {
+  stopModVoiceStemJob,
+  useModVoiceStemJob,
+  VOICE_STEM_RUNNING_KEY,
+  type ModVoiceStemKind,
+} from '../../hooks/useModVoiceStemJob';
 import s from './ModAiControls.module.scss';
 
 export interface ModAiControlsProps {
@@ -223,6 +229,15 @@ export const ModAiControls = ({
   // One slot for both voice jobs: the server runs at most one of them per mod.
   const synthesizing = voice.status === 'running' || voice.status === 'stopping';
   const effort = voiceEffort && voiceEffort.status !== 'idle' && !synthesizing ? voiceEffort : null;
+  // Separation and conversion run on other queues; the slot shows them while nothing above runs.
+  const stemJob = useModVoiceStemJob(voice.modId);
+  const stems = !synthesizing && !effort ? stemJob : null;
+  const stemKind = stems?.kind as ModVoiceStemKind | undefined;
+  const voiceSlot = effort
+    ? ['modEditor.aiVoiceEffort', 'modEditor.aiVoiceEffortRunning']
+    : stemKind
+      ? [`jobsPage.kinds.${stemKind}`, VOICE_STEM_RUNNING_KEY[stemKind]]
+      : ['modEditor.aiVoiceGenerate', 'modEditor.aiVoiceGenerateRunning'];
 
   const translateRunningLabel =
     translate.translateMode === 'tm'
@@ -280,15 +295,19 @@ export const ModAiControls = ({
       />
       {showVoice && (
         <Slot
-          entry={effort ?? voice}
-          label={t(effort ? 'modEditor.aiVoiceEffort' : 'modEditor.aiVoiceGenerate')}
-          runningLabel={t(
-            effort ? 'modEditor.aiVoiceEffortRunning' : 'modEditor.aiVoiceGenerateRunning',
-          )}
+          entry={effort ?? stems ?? voice}
+          label={t(voiceSlot[0])}
+          runningLabel={t(voiceSlot[1])}
           idleHint={t('modAi.hintVoice')}
           icon="🔊"
           menuItems={voiceMenuItems}
-          onStop={effort ? (onVoiceEffortStop ?? onVoiceStop) : onVoiceStop}
+          onStop={
+            effort
+              ? (onVoiceEffortStop ?? onVoiceStop)
+              : stems
+                ? () => void stopModVoiceStemJob(stems)
+                : onVoiceStop
+          }
           stoppable
           circular={circular}
         />

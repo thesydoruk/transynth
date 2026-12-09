@@ -23,6 +23,8 @@ const load = async () => {
   const llmStatus = vi.spyOn(api.llmTranslate, 'status').mockImplementation(status as never);
   const tmStatus = vi.spyOn(api.tmApply, 'status').mockImplementation(status as never);
   vi.spyOn(api.llmVerify, 'status').mockImplementation(status as never);
+  const convertStatus = vi.spyOn(api.designedVoices, 'job').mockImplementation(status as never);
+  const separateStatus = vi.spyOn(api.voiceStems, 'job').mockImplementation(status as never);
 
   const poll = () => renderHook(() => useModAiJobsPoll(true, 1000));
   /** Let one poll round, with its awaited requests, finish. */
@@ -31,7 +33,18 @@ const load = async () => {
       await vi.advanceTimersByTimeAsync(ms);
     });
   };
-  return { store, active, statuses, listActive, llmStatus, tmStatus, poll, tick };
+  return {
+    store,
+    active,
+    statuses,
+    listActive,
+    llmStatus,
+    tmStatus,
+    convertStatus,
+    separateStatus,
+    poll,
+    tick,
+  };
 };
 
 const job = (patch: Partial<ActiveModAiJob> = {}): ActiveModAiJob => ({
@@ -152,6 +165,27 @@ describe('useModAiJobsPoll', { timeout: 20_000 }, () => {
     expect(t.store.getModAiJob(7, 'translate')).toMatchObject({ status: 'completed', jobId: 11 });
     await t.tick(20_000);
     expect(t.store.getModAiJob(7, 'translate').status).toBe('idle');
+  });
+
+  it('shows a conversion into designed voices and asks its own endpoint when it ends', async () => {
+    const t = await load();
+    const { useModVoiceStemJob } = await import('../useModVoiceStemJob');
+    t.active.jobs = [
+      job({ kind: 'voice-convert', translateMode: undefined, done: 1984, total: 16759 }),
+    ];
+    t.poll();
+    await t.tick(0);
+
+    const slot = renderHook(() => useModVoiceStemJob(7));
+    expect(slot.result.current).toMatchObject({ kind: 'voice-convert', done: 1984, total: 16759 });
+    expect(t.convertStatus).toHaveBeenCalledWith(10);
+    expect(t.separateStatus).not.toHaveBeenCalled();
+    expect(t.llmStatus).not.toHaveBeenCalled();
+
+    t.active.jobs = [];
+    t.statuses.set(10, 'completed');
+    await t.tick();
+    expect(slot.result.current?.status).toBe('completed');
   });
 
   it('stops polling when the page goes away', async () => {

@@ -15,7 +15,9 @@ export type ModAiJobKind =
   | 'gender-detect'
   | 'voice'
   | 'voice-effort'
-  | 'voice-sound-events';
+  | 'voice-sound-events'
+  | 'voice-separate'
+  | 'voice-convert';
 export type ModTranslateMode = 'tm' | 'llm';
 
 export type ActiveModAiJob = {
@@ -41,6 +43,8 @@ const UI_KIND: Partial<Record<JobKind, { kind: ModAiJobKind; translateMode?: Mod
     'voice-generate': { kind: 'voice' },
     'voice-effort': { kind: 'voice-effort' },
     'voice-sound-events': { kind: 'voice-sound-events' },
+    'voice-separate': { kind: 'voice-separate' },
+    'voice-convert': { kind: 'voice-convert' },
   };
 
 const AI_JOB_KINDS = Object.keys(UI_KIND) as JobKind[];

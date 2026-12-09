@@ -355,6 +355,8 @@
     "aiVoiceAnalyzeEffort": "Detect shouting and whispers",
     "aiVoiceEffort": "Vocal effort analysis",
     "aiVoiceEffortRunning": "Analyzing vocal effort…",
+    "aiVoiceSeparateRunning": "Separating voices…",
+    "aiVoiceConvertRunning": "Converting voices…",
     "voiceEffortResult": {
       "title": "Vocal effort: {{mod}}",
       "takes": "Original takes",

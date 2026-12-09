@@ -10,7 +10,9 @@ export type ModAiJobKind =
   | 'skip-detect'
   | 'gender-detect'
   | 'voice'
-  | 'voice-effort';
+  | 'voice-effort'
+  | 'voice-separate'
+  | 'voice-convert';
 
 export type ModAiJobStatus = 'idle' | 'running' | 'stopping' | 'completed' | 'cancelled' | 'failed';
 
