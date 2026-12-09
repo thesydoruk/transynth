@@ -2,8 +2,10 @@ import { describe, expect, it } from '@jest/globals';
 import { voiceConversionVersion } from '../convertedClips';
 import {
   describesChild,
+  judgeDesignSamples,
   mergeVoiceProfiles,
   pickDesign,
+  summarizeDesignVerdicts,
   voiceSimilarity,
   type VoiceProfile,
 } from '../pickDesign';
@@ -107,5 +109,65 @@ describe('voiceConversionVersion', () => {
     expect(voiceConversionVersion()).toMatch(/^[0-9a-f]{64}$/);
     expect(voiceConversionVersion({ steps: 30 })).toBe(voiceConversionVersion());
     expect(voiceConversionVersion({ steps: 10 })).not.toBe(voiceConversionVersion());
+  });
+});
+
+describe('judgeDesignSamples', () => {
+  it('names the first rule each sample broke, in the order pickDesign checks them', () => {
+    const { window, samples } = judgeDesignSamples(
+      [
+        at(10, 30), // cos 0.98: too like the actor
+        at(80, null), // pitch not measured
+        at(80, 13), // 1 st from the actor
+        at(80, 25), // above the male window
+        at(80, 16), // eligible
+      ],
+      actor,
+      { sex: 'male' },
+    );
+    expect(window).toEqual([7, 19]);
+    expect(samples.map((s) => s.rejected)).toEqual([
+      'actor-similar',
+      'no-pitch',
+      'pitch-close',
+      'pitch-window',
+      null,
+    ]);
+    expect(samples[0].actorSimilarity).toBeCloseTo(Math.cos((10 * Math.PI) / 180));
+  });
+
+  it('agrees with pickDesign on which samples are eligible', () => {
+    const candidates = [candidate('a', 10, 16), candidate('b', 80, 13), candidate('c', 80, 16)];
+    const { samples } = judgeDesignSamples(candidates, actor, { sex: 'male' });
+    const eligible = candidates.filter((_, i) => samples[i].rejected == null).map((c) => c.value);
+    expect(eligible).toEqual(['c']);
+    expect(pickDesign(candidates, actor, { sex: 'male' })?.value).toBe('c');
+  });
+
+  it('judges a child by the child window, whatever the sex', () => {
+    const { window, samples } = judgeDesignSamples([at(80, 35)], at(0, 28), {
+      sex: 'female',
+      child: true,
+    });
+    expect(window).toEqual([24, 40]);
+    expect(samples[0].rejected).toBeNull();
+  });
+});
+
+describe('summarizeDesignVerdicts', () => {
+  it('counts the rejections and spans the measurements', () => {
+    const { window, samples } = judgeDesignSamples([at(10, 30), at(80, 25), at(80, 16)], actor, {
+      sex: 'male',
+    });
+    expect(summarizeDesignVerdicts(samples, actor, window)).toBe(
+      'actor pitch 12.0 st, window 7–19 st; samples: actor-similar 1, pitch-window 1, eligible 1; ' +
+        'actor similarity 0.17–0.98, pitch 16.0–30.0 st',
+    );
+  });
+
+  it('says what it does not know', () => {
+    expect(summarizeDesignVerdicts([], at(0, null), null)).toBe(
+      'actor pitch unknown, window none; samples: ; actor similarity none, pitch none st',
+    );
   });
 });

@@ -110,23 +110,11 @@ export const pickDesign = <T>(
   },
 ): DesignPick<T> | null => {
   const rules = options.rules ?? DESIGN_PICK_RULES;
-  const window = options.child
-    ? rules.childPitchWindowSt
-    : options.sex
-      ? rules.pitchWindowSt[options.sex]
-      : null;
+  const window = pitchWindowOf(rules, options);
   let best: DesignPick<T> | null = null;
   for (const candidate of candidates) {
-    const actorSimilarity = voiceSimilarity(candidate.embedding, actor.embedding);
-    if (!(actorSimilarity <= rules.maxActorSimilarity)) continue;
-    const pitchGapSt =
-      candidate.pitchSt != null && actor.pitchSt != null
-        ? Math.abs(candidate.pitchSt - actor.pitchSt)
-        : null;
-    // A voice whose pitch could not be measured cannot be shown to differ.
-    if (candidate.pitchSt == null) continue;
-    if (pitchGapSt != null && pitchGapSt < rules.minPitchGapSt) continue;
-    if (window && (candidate.pitchSt < window[0] || candidate.pitchSt > window[1])) continue;
+    const { actorSimilarity, pitchGapSt, rejected } = judge(candidate, actor, window, rules);
+    if (rejected) continue;
     const similarities = (options.taken ?? [])
       .map((voice) => voiceSimilarity(candidate.embedding, voice.embedding))
       .filter(Number.isFinite);
@@ -135,6 +123,93 @@ export const pickDesign = <T>(
     if (!best || isBetter(pick, best)) best = pick;
   }
   return best;
+};
+
+/** Why a sample was not eligible; the first rule it broke, in the order they are checked. */
+export type DesignRejection = 'actor-similar' | 'no-pitch' | 'pitch-close' | 'pitch-window';
+
+type PickWindowOptions = { sex: VoiceSex | null; child?: boolean };
+
+const pitchWindowOf = (
+  rules: DesignPickRules,
+  options: PickWindowOptions,
+): readonly [number, number] | null =>
+  options.child ? rules.childPitchWindowSt : options.sex ? rules.pitchWindowSt[options.sex] : null;
+
+const judge = (
+  candidate: VoiceProfile,
+  actor: VoiceProfile,
+  window: readonly [number, number] | null,
+  rules: DesignPickRules,
+): { actorSimilarity: number; pitchGapSt: number | null; rejected: DesignRejection | null } => {
+  const actorSimilarity = voiceSimilarity(candidate.embedding, actor.embedding);
+  const pitchGapSt =
+    candidate.pitchSt != null && actor.pitchSt != null
+      ? Math.abs(candidate.pitchSt - actor.pitchSt)
+      : null;
+  const rejected: DesignRejection | null = !(actorSimilarity <= rules.maxActorSimilarity)
+    ? 'actor-similar'
+    : // A voice whose pitch could not be measured cannot be shown to differ.
+      candidate.pitchSt == null
+      ? 'no-pitch'
+      : pitchGapSt != null && pitchGapSt < rules.minPitchGapSt
+        ? 'pitch-close'
+        : window && (candidate.pitchSt < window[0] || candidate.pitchSt > window[1])
+          ? 'pitch-window'
+          : null;
+  return { actorSimilarity, pitchGapSt, rejected };
+};
+
+export type DesignSampleVerdict = {
+  actorSimilarity: number;
+  pitchSt: number | null;
+  rejected: DesignRejection | null;
+};
+
+/**
+ * What the pick rules made of every sample: for the log, and for the message of
+ * a design that found no voice, so the next description can aim at the rule
+ * that failed (too like the actor, or a pitch outside the window).
+ */
+export const judgeDesignSamples = (
+  candidates: readonly VoiceProfile[],
+  actor: VoiceProfile,
+  options: PickWindowOptions & { rules?: DesignPickRules },
+): { window: readonly [number, number] | null; samples: DesignSampleVerdict[] } => {
+  const rules = options.rules ?? DESIGN_PICK_RULES;
+  const window = pitchWindowOf(rules, options);
+  return {
+    window,
+    samples: candidates.map((candidate) => {
+      const { actorSimilarity, rejected } = judge(candidate, actor, window, rules);
+      return { actorSimilarity, pitchSt: candidate.pitchSt, rejected };
+    }),
+  };
+};
+
+/** One line: how many samples broke each rule, and the range they spanned. */
+export const summarizeDesignVerdicts = (
+  verdicts: readonly DesignSampleVerdict[],
+  actor: VoiceProfile,
+  window: readonly [number, number] | null,
+): string => {
+  const counts = new Map<string, number>();
+  for (const verdict of verdicts) {
+    const key = verdict.rejected ?? 'eligible';
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const similarities = verdicts.map((v) => v.actorSimilarity).filter(Number.isFinite);
+  const pitches = verdicts.map((v) => v.pitchSt).filter((p): p is number => p != null);
+  const span = (values: number[], digits: number): string =>
+    values.length === 0
+      ? 'none'
+      : `${Math.min(...values).toFixed(digits)}–${Math.max(...values).toFixed(digits)}`;
+  return (
+    `actor pitch ${actor.pitchSt == null ? 'unknown' : `${actor.pitchSt.toFixed(1)} st`}, ` +
+    `window ${window ? `${window[0]}–${window[1]} st` : 'none'}; ` +
+    `samples: ${[...counts].map(([key, n]) => `${key} ${n}`).join(', ')}; ` +
+    `actor similarity ${span(similarities, 2)}, pitch ${span(pitches, 1)} st`
+  );
 };
 
 const isBetter = <T>(a: DesignPick<T>, b: DesignPick<T>): boolean => {

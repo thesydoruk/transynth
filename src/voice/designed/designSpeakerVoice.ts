@@ -16,6 +16,7 @@ import type { Tx } from '../../db';
 import { gamePlugin } from '../../games/registry';
 import { loadModImportPaths } from '../../import/mod/resolvePaths';
 import { loadImportedMod } from '../../modImport';
+import { log } from '../../logger';
 import { isDependencyUnavailableError } from '../../pipeline/errors';
 import { mapWithConcurrency } from '../../utils/concurrency';
 import { prepareReferenceAudio } from '../prepareReferenceAudio';
@@ -32,7 +33,9 @@ import {
   DESIGN_PICK_RULES,
   mergeVoiceProfiles,
   describesChild,
+  judgeDesignSamples,
   pickDesign,
+  summarizeDesignVerdicts,
   type DesignCandidate,
   type DesignPickRules,
   type VoiceProfile,
@@ -235,12 +238,28 @@ export const designSpeakerVoice = async (
       .map((other) => ({ embedding: other.design.embedding!, pitchSt: other.design.pitchSt }));
 
     const samples: Sample[] = [];
+    let verdicts = '';
     for (let round = 1; round <= MAX_ROUNDS; round += 1) {
       if (options.shouldCancel?.()) throw new Error('Cancelled');
       options.onProgress?.(round, total);
       samples.push(...(await makeSamples(options, SAMPLES_PER_ROUND)));
       const pick = pickDesign(samples, actor.profile, { sex, child, taken, rules });
-      if (!pick) continue;
+      if (!pick) {
+        const judged = judgeDesignSamples(samples, actor.profile, { sex, child, rules });
+        verdicts = summarizeDesignVerdicts(judged.samples, actor.profile, judged.window);
+        log.warn(`[Voice design] ${options.speakerKey}: no sample passed after round ${round}`, {
+          modId: options.modId,
+          sex,
+          child,
+          summary: verdicts,
+          samples: judged.samples.map(
+            (v) =>
+              `${v.actorSimilarity.toFixed(3)}/${v.pitchSt == null ? '-' : v.pitchSt.toFixed(1)}` +
+              `${v.rejected ? ` ${v.rejected}` : ''}`,
+          ),
+        });
+        continue;
+      }
 
       const { sample, measured } = pick.value;
       const design = await createVoiceDesign(db, {
@@ -276,7 +295,8 @@ export const designSpeakerVoice = async (
     throw new Error(
       `None of ${samples.length} samples is far enough from the actor ` +
         `(similarity at most ${rules.maxActorSimilarity}, pitch at least ${rules.minPitchGapSt} st away` +
-        `${child ? ', in the child range' : sex ? `, in the ${sex} range` : ''}); try another description`,
+        `${child ? ', in the child range' : sex ? `, in the ${sex} range` : ''}); try another description` +
+        (verdicts ? ` (${verdicts})` : ''),
     );
   } finally {
     fs.rmSync(workDir, { recursive: true, force: true });
