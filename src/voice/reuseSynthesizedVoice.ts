@@ -28,6 +28,7 @@ import {
   ttsVersionForLine,
   type VoiceReuseSnapshot,
 } from './voiceReuseSnapshot';
+import { listVoiceReuseDonorModIds } from './voiceReuseDonors';
 import { upsertVoiceSynthesisState } from './voiceSynthesisState';
 
 export type {
@@ -47,55 +48,6 @@ export type ReuseSynthesizedVoiceOptions = {
   sourceModIds?: number[];
   /** Restrict copy to one NPC / Disco speaker folder. */
   speakerKey?: string;
-};
-
-/** Other imported versions of the same mod, newest first. */
-const listSameNameVoiceReuseModIds = async (db: Tx, destModId: number): Promise<number[]> => {
-  const { rows } = await db.query<{ id: number }>(
-    `SELECT id FROM mods
-     WHERE name = (SELECT name FROM mods WHERE id = $1)
-       AND id != $1
-     ORDER BY created_at DESC`,
-    [destModId],
-  );
-  return rows.map((row) => row.id);
-};
-
-/** Mods that already synthesized at least one of these FormIDs. */
-const listOverlappingVoiceReuseModIds = async (
-  db: Tx,
-  destModId: number,
-  targetLang: string,
-  formids: string[],
-): Promise<number[]> => {
-  if (formids.length === 0) return [];
-  const { rows } = await db.query<{ mod_id: number }>(
-    `SELECT DISTINCT mod_id
-     FROM voice_synthesis_state
-     WHERE target_lang = $1
-       AND mod_id != $2
-       AND line_key = ANY($3::text[])`,
-    [targetLang.trim().toLowerCase(), destModId, formids],
-  );
-  return rows.map((row) => row.mod_id);
-};
-
-const resolveSourceModIds = async (
-  db: Tx,
-  dest: VoiceReuseSnapshot,
-  targetLang: string,
-  explicit?: number[],
-): Promise<number[]> => {
-  if (explicit && explicit.length > 0) {
-    return [...new Set(explicit.filter((id) => id > 0 && id !== dest.modId))];
-  }
-  const formids = [...new Set(dest.lines.map((line) => line.lineKey))];
-  const ids = new Set<number>([
-    ...(await listSameNameVoiceReuseModIds(db, dest.modId)),
-    ...(await listOverlappingVoiceReuseModIds(db, dest.modId, targetLang, formids)),
-  ]);
-  ids.delete(dest.modId);
-  return [...ids];
 };
 
 const copyOneTake = async (
@@ -167,7 +119,7 @@ const reuseSynthesizedVoiceUnsafe = async (
   );
   if (needed.length === 0) return { copied: 0, skipped: dest.lines.length };
 
-  const sourceModIds = await resolveSourceModIds(db, dest, lang, options.sourceModIds);
+  const sourceModIds = await listVoiceReuseDonorModIds(db, dest, lang, options.sourceModIds);
 
   let copied = 0;
   let skipped = needed.length;
