@@ -4,8 +4,11 @@
  * One separation per original file: a file shared by several lines, voice
  * types or mods is separated for the first of them, and a file already
  * separated at the current version is skipped, so a stopped or killed run is
- * resumed by running it again. Requests go out in parallel; audio-intel's
- * batch lane decides how many it works on at once.
+ * resumed by running it again. What is already separated comes from the
+ * database and a listing of the store (`findSeparatedSources`), not from a read
+ * per file: the total is reported first, and the lookup can be cancelled.
+ * Requests go out in parallel; audio-intel's batch lane decides how many it
+ * works on at once.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -19,8 +22,8 @@ import { runPoolOverAsyncIterable } from '../../utils/concurrency';
 import type { VoiceFileEntry } from '../discoverVoiceFiles';
 import { spokenSourceText } from '../prepareVoiceTtsText';
 import { resolveVoiceSourceFileHashes, voiceSourceHashMapKey } from '../voiceSourceFileHashes';
-import { readVoiceStems } from './manifest';
 import { withHealthyDependency } from '../../pipeline/waitForHealthy';
+import { findSeparatedSources } from './separatedSources';
 import { separateVoiceFile } from './separateVoiceFile';
 import { saveVoiceStemsRow } from './stemStore';
 
@@ -102,14 +105,25 @@ export const separateModVoices = async (
     wanted.set(sourceSha1, { entry: take.entry, sourceSha1, lineText });
   }
   result.files = wanted.size;
-  const pending = [...wanted.values()].filter((item) => {
-    if (!readVoiceStems(item.sourceSha1)) return true;
-    result.alreadySeparated += 1;
-    return false;
-  });
-
   const report = (): void =>
     options.onProgress?.(result.alreadySeparated + result.separated + result.failed, result.files);
+  // The total is known: show it before the stored separations are looked up.
+  report();
+  const found = await findSeparatedSources(db, [...wanted.keys()], {
+    shouldCancel: options.shouldCancel,
+    onChecked: (_checked, separated) => {
+      result.alreadySeparated = separated;
+      report();
+    },
+  });
+  result.alreadySeparated = found.separated.size;
+  if (found.cancelled) {
+    result.cancelled = true;
+    return result;
+  }
+  const pending = [...wanted.values()].filter(
+    (item) => !found.separated.has(item.sourceSha1.toLowerCase()),
+  );
   report();
   if (pending.length === 0) return result;
 

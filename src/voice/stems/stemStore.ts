@@ -4,7 +4,9 @@
  * The files and `stems.json` are what synthesis reads (`readVoiceStems`); a row
  * here says a separation exists and how it came out, so a mod's lines can be
  * filtered by "main speaker uncertain" or "another voice speaks" without
- * opening thousands of manifests.
+ * opening thousands of manifests. A row is written after the manifest it
+ * describes and is keyed by the version, which is what lets a mod-wide job ask
+ * here what is already separated (`separatedSources`).
  */
 import { CONFIG } from '../../config';
 import type { Tx } from '../../db';

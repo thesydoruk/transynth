@@ -20,7 +20,7 @@ import { log } from '../../logger';
 import { isDependencyUnavailableError } from '../../pipeline/errors';
 import { mapWithConcurrency } from '../../utils/concurrency';
 import { prepareReferenceAudio } from '../prepareReferenceAudio';
-import { readVoiceStems } from '../stems/manifest';
+import { findSeparatedSources } from '../stems/separatedSources';
 import { resolveVoiceSourceFileHashes, voiceSourceHashMapKey } from '../voiceSourceFileHashes';
 import {
   assignVoiceDesign,
@@ -62,6 +62,8 @@ export const DESIGN_SAMPLE_TEXT =
 
 /** Original takes measured to learn the actor's voice. */
 const ACTOR_CLIPS = 8;
+/** Originals whose size is being read at once. */
+const STAT_CONCURRENCY = 16;
 /**
  * Fewer separated takes than this and the speaker is skipped. The actor is only
  * compared against, so one take is enough; a speaker with none has no spoken line
@@ -144,13 +146,24 @@ const measureActor = async (
     })),
     { trustStored: true },
   );
+  const sha1Of = (take: (typeof takes)[number]): string | undefined =>
+    hashes.get(voiceSourceHashMapKey(options.modId, take.entry.relPath))?.toLowerCase();
+  // A speaker can have thousands of takes: ask the store once, not a manifest per take.
+  const { separated } = await findSeparatedSources(
+    db,
+    takes.flatMap((take) => sha1Of(take) ?? []),
+  );
   // The largest separated files are the longest takes: the most voice per measurement.
-  const sized = takes
-    .filter((take) => {
-      const sha1 = hashes.get(voiceSourceHashMapKey(options.modId, take.entry.relPath));
-      return sha1 != null && readVoiceStems(sha1) != null;
-    })
-    .map((take) => ({ entry: take.entry, size: fs.statSync(take.entry.absolutePath).size }))
+  const sized = (
+    await mapWithConcurrency(
+      takes.filter((take) => separated.has(sha1Of(take) ?? '')),
+      STAT_CONCURRENCY,
+      async (take) => ({
+        entry: take.entry,
+        size: (await fs.promises.stat(take.entry.absolutePath)).size,
+      }),
+    )
+  )
     .sort((a, b) => b.size - a.size)
     .slice(0, ACTOR_CLIPS);
   if (sized.length < MIN_SEPARATED_TAKES) throw new SpeakerNotSeparatedError(sized.length);
