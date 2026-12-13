@@ -58,6 +58,16 @@ describe('anyCasePath', () => {
     expect(findDirsAnyCase(root, 'Sound/Music')).toEqual([]);
   });
 
+  it('steps out of the root where the path says so', () => {
+    const file = put(root, 'master/sound/voice/Master.esm/NpcA/0001_1.fuz');
+    fs.mkdirSync(path.join(root, 'patch'));
+    const from = path.join(root, 'patch');
+    expect(findDirsAnyCase(from, '../master/Sound/Voice')).toEqual([
+      path.join(root, 'master', 'sound', 'voice'),
+    ]);
+    expect(findPathAnyCase(from, '../master/Sound/Voice/master.esm/npca/0001_1.fuz')).toBe(file);
+  });
+
   it('finds a child of every subfolder, whatever the case', () => {
     const a = put(root, 'mcm/config/ModA/Config.json');
     const b = put(root, 'mcm/config/ModB/config.json');

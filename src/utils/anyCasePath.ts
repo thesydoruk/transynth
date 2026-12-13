@@ -20,8 +20,12 @@ const readDirSafe = (dir: string): fs.Dirent[] => {
   }
 };
 
-/** Exact spelling first, then the rest in a stable order. */
+/**
+ * Exact spelling first, then the rest in a stable order. `.` and `..` are taken
+ * as they are: a plugin may lie outside the folder its path is counted from.
+ */
 const variantsOf = (dir: string, segment: string, dirsOnly: boolean): string[] => {
+  if (segment === '.' || segment === '..') return [segment];
   const want = segment.toLowerCase();
   return readDirSafe(dir)
     .filter((child) => child.name.toLowerCase() === want && (!dirsOnly || child.isDirectory()))
