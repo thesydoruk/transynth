@@ -36,6 +36,14 @@ describe('queueNameForKind', () => {
     expect(queueNameForKind('langpack-export')).toBe(JOBS_QUEUE_NAME);
   });
 
+  it('gives effect matching a queue and a service of its own', () => {
+    expect(queueNameForKind('voice-match-effect')).toBe('transynth-voice-fit');
+    expect(kindsOnQueue('fit')).toEqual(['voice-match-effect']);
+    expect(JOB_KIND_SPECS['voice-match-effect'].needs).toEqual(['voice-fit']);
+    // Not on the voice queue: demand for Fish Speech and for the fit must stay apart.
+    expect(kindsOnQueue('tts')).not.toContain('voice-match-effect');
+  });
+
   it('routes every registered kind', () => {
     for (const kind of JOB_KINDS) {
       expect(queueNameForKind(kind)).toMatch(/^transynth-/);

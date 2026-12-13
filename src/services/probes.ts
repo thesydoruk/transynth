@@ -115,5 +115,7 @@ export const probeServiceEndpoint = async (
       return probeRootHealth('voice-design', endpoint.host, timeoutMs);
     case 'voice-fx':
       return probeRootHealth('voice-fx', endpoint.host, timeoutMs);
+    case 'voice-fit':
+      return probeRootHealth('voice-fx (effect matching)', endpoint.host, timeoutMs);
   }
 };

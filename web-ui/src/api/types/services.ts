@@ -7,7 +7,8 @@ export type ServiceKind =
   | 'tools'
   | 'vc'
   | 'voice-design'
-  | 'voice-fx';
+  | 'voice-fx'
+  | 'voice-fit';
 
 export type ServiceSource = 'settings' | 'legacy-llm' | 'env' | 'asr';
 

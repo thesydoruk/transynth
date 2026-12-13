@@ -6,6 +6,7 @@ describe('fleet demand', () => {
     expect(kindsNeededByQueue('tts')).toEqual(expect.arrayContaining(['tts']));
     expect(kindsNeededByQueue('llm')).toEqual(expect.arrayContaining(['llm', 'embed']));
     expect(kindsNeededByQueue('cpu')).toEqual([]);
+    expect(kindsNeededByQueue('fit')).toEqual(['voice-fit']);
   });
 
   it('folds queue counts into demand per kind', async () => {
