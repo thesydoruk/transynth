@@ -19,7 +19,9 @@ const VOICE_EXT = new Set(['.fuz', '.xwm', '.wav', '.wem']);
 export const isVortexSyncArchiveName = (fileName: string): boolean => {
   const ext = path.extname(fileName).toLowerCase();
   if (!ARCHIVE_EXT.has(ext)) return false;
-  const tagged = fileName.toLowerCase().match(/ - ([^.]+)\.(ba2|bsa)$/);
+  // The role is what follows the last ` - `: a plugin name may hold one itself
+  // (`AA FusionCityRising - HotC - Main.ba2`).
+  const tagged = fileName.toLowerCase().match(/.* - ([^.]+)\.(ba2|bsa)$/);
   if (!tagged) return true;
   const role = tagged[1]!;
   return (

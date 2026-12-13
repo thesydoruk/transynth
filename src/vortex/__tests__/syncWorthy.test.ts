@@ -38,6 +38,12 @@ describe('vortex sync file selection', () => {
     expect(isVortexSyncArchiveName('MyMod.ba2')).toBe(true);
   });
 
+  it('reads the role after the last dash when the plugin name holds one itself', () => {
+    expect(isVortexSyncArchiveName('AA FusionCityRising - HotC - Main.ba2')).toBe(true);
+    expect(isVortexSyncArchiveName('AA FusionCityRising - HotC - Voices_en.ba2')).toBe(true);
+    expect(isVortexSyncArchiveName('AA FusionCityRising - HotC - Textures.ba2')).toBe(false);
+  });
+
   it("keeps Starfield's Localization archives, which hold the string tables", () => {
     expect(isVortexSyncArchiveName('Starfield - Localization.ba2')).toBe(true);
     expect(isVortexSyncArchiveName('BlueprintShips-Starfield - Localization.ba2')).toBe(true);
