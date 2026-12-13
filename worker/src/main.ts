@@ -120,7 +120,7 @@ const startQueueWorker = (
       error: err.message,
     });
     if (job) {
-      void requeueStalledVoiceGenerate(job, err);
+      void requeueStalledVoiceGenerate(job, err, { isRunningHere: isActiveRun });
       void requeueStalledLlmJob(job, err);
       void failVortexRunForJob(db, job, err);
       void recoverExportForFailedJob(db, job, err, isActiveRun);

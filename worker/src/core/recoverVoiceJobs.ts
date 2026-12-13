@@ -10,7 +10,8 @@
  * So is a conversion into designed voices (`voice-convert`): a clip already
  * stored is not made again; and a separation of original takes (`voice-separate`):
  * a file already separated is skipped.
- * Other kinds stay failed on stall.
+ * Other kinds stay failed on stall. A job BullMQ calls stalled while its
+ * handler is still running here is left to finish: it is not started again.
  */
 import type { Job } from 'bullmq';
 import { logJobs } from '../../../src/logging/loggers';
@@ -37,6 +38,8 @@ export type RecoverVoiceJobsDeps = {
   enqueueJob?: typeof enqueueJob;
   readSnapshot?: typeof readJobSnapshot;
   writeSnapshot?: typeof writeJobSnapshot;
+  /** Does this process still run the job's handler? (`isActiveRun`) */
+  isRunningHere?: (jobId: number) => boolean;
   log?: Pick<typeof logJobs, 'info' | 'warn'>;
 };
 
@@ -140,7 +143,13 @@ export const recoverOrphanedVoiceGenerateJobs = async (
   return recovered;
 };
 
-/** After BullMQ marks a stalled voice job failed, start it again unless one is already queued. */
+/**
+ * After BullMQ marks a stalled voice job failed, start it again unless one is
+ * already queued — or unless its handler still runs in this process. BullMQ
+ * calls a job stalled when its lock was not renewed in time, which is also what
+ * a blocked event loop looks like: that handler carries on and finishes, and a
+ * copy beside it would do the work, and queue what follows it, twice.
+ */
 export const requeueStalledVoiceGenerate = async (
   job: Job<JobData>,
   err: Error,
@@ -149,6 +158,14 @@ export const requeueStalledVoiceGenerate = async (
   if (!RESUMED_KINDS.includes(job.data.kind) || !isVoiceStallFailure(err)) return null;
   const findUnfinished = deps.findUnfinished ?? findUnfinishedJobForMod;
   const log = deps.log ?? logJobs;
+  const stalledId = fromBullJobId(job.id);
+  if (stalledId != null && deps.isRunningHere?.(stalledId)) {
+    log.warn(`stalled ${job.data.kind} still runs in this worker; not started again`, {
+      jobId: stalledId,
+      modId: job.data.modId,
+    });
+    return null;
+  }
   if (job.data.modId != null) {
     const existing = await findUnfinished([job.data.kind], job.data.modId);
     if (existing) return null;

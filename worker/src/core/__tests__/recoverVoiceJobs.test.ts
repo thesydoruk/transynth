@@ -196,6 +196,30 @@ describe('requeueStalledVoiceGenerate', () => {
     expect(deps.enqueueJob).toHaveBeenCalledWith(data, 800);
   });
 
+  it('leaves a stalled job whose handler still runs in this worker', async () => {
+    const data: JobData = {
+      kind: 'voice-separate',
+      modId: 206,
+      params: { then: { kind: 'voice-convert', params: {} } },
+    };
+    const isRunningHere = jest.fn((jobId: number) => jobId === 6105);
+    const deps = makeDeps({ isRunningHere });
+    const stalled = new Error('job stalled more than allowable limit');
+
+    await expect(
+      requeueStalledVoiceGenerate(makeJob('job-6105', data), stalled, deps),
+    ).resolves.toBeNull();
+    expect(deps.enqueueJob).not.toHaveBeenCalled();
+    expect(deps.findUnfinished).not.toHaveBeenCalled();
+    expect(deps.log?.warn).toHaveBeenCalled();
+
+    // The same failure for a job no handler runs here (its worker died) starts it again.
+    await expect(
+      requeueStalledVoiceGenerate(makeJob('job-6106', data), stalled, deps),
+    ).resolves.toBe(800);
+    expect(deps.enqueueJob).toHaveBeenCalledWith(data, 800);
+  });
+
   it('does not enqueue a second voice job for the same mod', async () => {
     const job = makeJob('job-724', voiceData());
     const deps = makeDeps({
