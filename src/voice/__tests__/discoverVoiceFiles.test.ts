@@ -127,6 +127,29 @@ describe('discoverVoiceFiles', () => {
     }
   });
 
+  it('reads a tree, an origin and a voice folder kept in two spellings as one', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'discover-voice-'));
+    try {
+      const upper = path.join(root, 'Sound', 'Voice', 'Mod.esp', 'NpcVoice');
+      fs.mkdirSync(upper, { recursive: true });
+      fs.writeFileSync(path.join(upper, '00000001_1.fuz'), 'x');
+      const lower = path.join(root, 'sound', 'voice', 'mod.esp', 'npcvoice');
+      fs.mkdirSync(lower, { recursive: true });
+      // Where the file system does not tell the spellings apart this is the same folder.
+      fs.writeFileSync(path.join(lower, '00000002_1.fuz'), 'x');
+
+      const found = discoverVoiceFiles(root, 'Mod.esp');
+
+      expect(found.map((e) => e.relPath)).toEqual([
+        'Sound/Voice/Mod.esp/NpcVoice/00000001_1.fuz',
+        'Sound/Voice/Mod.esp/NpcVoice/00000002_1.fuz',
+      ]);
+      expect(found.every((e) => fs.existsSync(e.absolutePath))).toBe(true);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('returns nothing when there is no voice tree', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'discover-voice-'));
     try {

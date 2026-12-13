@@ -3,6 +3,7 @@ import path from 'node:path';
 import Seven from 'node-7z';
 import { path7za } from '7zip-bin';
 import { path7z as path7zFull } from '7z-bin';
+import { mergeCaseVariantDirs } from '../utils/anyCasePath';
 
 /**
  * The current 7-Zip (`7z-bin`) for every archive. The standalone `7za` of
@@ -25,6 +26,13 @@ const ensureExtractorExecutable = (binPath: string): void => {
   }
 };
 
+/**
+ * Unpack an archive into `outDir`.
+ *
+ * Folders the archive spells in two ways (`Sound/` and `sound/`) end up as one,
+ * as they would on the Windows machine the mod was made for; 7-Zip on Linux
+ * creates both.
+ */
 export const extractArchive = (archivePath: string, outDir: string): Promise<void> =>
   new Promise((resolve, reject) => {
     const bin = archiveExtractorBin(archivePath);
@@ -34,6 +42,13 @@ export const extractArchive = (archivePath: string, outDir: string): Promise<voi
       yes: true,
       recursive: true,
     });
-    stream.on('end', () => resolve());
+    stream.on('end', () => {
+      try {
+        mergeCaseVariantDirs(outDir);
+        resolve();
+      } catch (err) {
+        reject(err instanceof Error ? err : new Error(String(err)));
+      }
+    });
     stream.on('error', (err: Error) => reject(err));
   });

@@ -117,4 +117,21 @@ describe('loadMcmLocalesFromConfigJson', () => {
 
     fs.rmSync(modDir, { recursive: true, force: true });
   });
+
+  it('finds config.json whatever case the mod spells the folders in', () => {
+    const modDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mcm-config-'));
+    const configDir = path.join(modDir, 'mcm', 'config', 'WorkshopFramework');
+    fs.mkdirSync(configDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(configDir, 'Config.json'),
+      JSON.stringify({ modName: 'WorkshopFramework', displayName: 'Workshop Framework' }),
+      'utf8',
+    );
+
+    expect(findMcmConfigJsonFiles(modDir)).toEqual([path.join(configDir, 'Config.json')]);
+    const locales = loadMcmLocalesFromConfigJson(modDir, ['WorkshopFramework']);
+    expect(locales.get('en')?.get('$displayName')).toBe('Workshop Framework');
+
+    fs.rmSync(modDir, { recursive: true, force: true });
+  });
 });

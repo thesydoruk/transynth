@@ -67,6 +67,18 @@ describe('MCM-only translation patches', () => {
     fs.rmSync(modDir, { recursive: true, force: true });
   });
 
+  it('finds translation files under folders spelled in another case', () => {
+    const modDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mcm-patch-'));
+    const transDir = path.join(modDir, 'mcm', 'config', 'FallUI', 'translation');
+    fs.mkdirSync(transDir, { recursive: true });
+    fs.writeFileSync(path.join(transDir, 'MCM_FallUIInv_ru.txt'), '$Key=Value\n', 'utf8');
+
+    expect(findFirstMcmTranslationFile(modDir)).toBe(path.join(transDir, 'MCM_FallUIInv_ru.txt'));
+    expect(hasMcmTranslationFiles(modDir)).toBe(true);
+
+    fs.rmSync(modDir, { recursive: true, force: true });
+  });
+
   it('resolves package root from Optional plugin via sibling content folder', () => {
     const extract = fs.mkdtempSync(path.join(os.tmpdir(), 'mcm-optional-'));
     const pkg = path.join(extract, 'FallUI - Inventory');

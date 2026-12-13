@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { readPluginMasterNames } from '../formats/esp';
+import { findDirsAnyCase, readDirMerged } from '../utils/anyCasePath';
 import { normalizeVoiceOrigin } from './voiceOrigin';
 
 export type VoiceFileEntry = {
@@ -44,29 +45,11 @@ const resolveVoiceTreeRel = (pluginRelPath: string): string =>
  * A folder by its package-relative path, whatever case each segment has on
  * disk. The engine reads `sound/voice` and `Sound/Voice` alike and mods ship
  * both; a Linux host does not. The exact spelling wins; null when no folder
- * matches.
+ * matches. A package may hold the folder in two spellings at once — to read
+ * all of it use {@link findDirsAnyCase}.
  */
-export const findDirAnyCase = (packageDir: string, relDir: string): string | null => {
-  let current = packageDir;
-  for (const segment of normalizeRelPath(relDir).split('/').filter(Boolean)) {
-    const exact = path.join(current, segment);
-    if (fs.existsSync(exact)) {
-      current = exact;
-      continue;
-    }
-    let children: fs.Dirent[];
-    try {
-      children = fs.readdirSync(current, { withFileTypes: true });
-    } catch {
-      return null;
-    }
-    const want = segment.toLowerCase();
-    const hit = children.find((child) => child.isDirectory() && child.name.toLowerCase() === want);
-    if (!hit) return null;
-    current = path.join(current, hit.name);
-  }
-  return current;
-};
+export const findDirAnyCase = (packageDir: string, relDir: string): string | null =>
+  findDirsAnyCase(packageDir, relDir)[0] ?? null;
 
 /**
  * Origin folders the plugin's takes may sit in: its own and its TES4 masters'.
@@ -104,9 +87,12 @@ export type VoiceTreeFile = {
  * add-on — belong to someone else. Folder names are matched by what they are,
  * so a folder whose case differs from the plugin file name is found too.
  *
- * So is a tree the mod spells `sound/voice`. A file's `relPath` still starts
- * with `Sound/Voice`: it names where the dub goes, and everything that looks
- * for dubs looks there. The original is read through `absolutePath`.
+ * So is a tree the mod spells `sound/voice`, and so are both when a package
+ * holds the tree, an origin or a voice-type folder in two spellings: they are
+ * read as the one folder the game sees. A file's `relPath` still starts with
+ * `Sound/Voice` and names each folder below it as first met: it names where
+ * the dub goes, and everything that looks for dubs looks there. The original
+ * is read through `absolutePath`.
  */
 export const walkVoiceTree = (
   packageDir: string,
@@ -114,30 +100,26 @@ export const walkVoiceTree = (
   visit: (file: VoiceTreeFile) => void,
 ): void => {
   const treeRel = resolveVoiceTreeRel(pluginRelPath);
-  const treeRoot = findDirAnyCase(packageDir, treeRel);
-  if (!treeRoot) return;
+  const treeRoots = findDirsAnyCase(packageDir, treeRel);
+  if (treeRoots.length === 0) return;
   const allowed = allowedVoiceOrigins(packageDir, pluginRelPath);
 
-  const walk = (currentDir: string, relDir: string, origin: string): void => {
-    for (const entry of fs.readdirSync(currentDir, { withFileTypes: true })) {
+  const walk = (dirs: readonly string[], relDir: string, origin: string): void => {
+    for (const entry of readDirMerged(dirs)) {
       const relPath = `${relDir}/${entry.name}`;
-      const fullPath = path.join(currentDir, entry.name);
-      if (entry.isDirectory()) {
-        walk(fullPath, relPath, origin);
+      if (entry.isDirectory) {
+        walk(entry.paths, relPath, origin);
         continue;
       }
-      visit({ name: entry.name, relPath, absolutePath: fullPath, origin });
+      visit({ name: entry.name, relPath, absolutePath: entry.paths[0]!, origin });
     }
   };
 
-  for (const originDir of fs.readdirSync(treeRoot, { withFileTypes: true })) {
-    if (!originDir.isDirectory()) continue;
-    if (allowed && !allowed.has(normalizeVoiceOrigin(originDir.name))) continue;
-    walk(
-      path.join(treeRoot, originDir.name),
-      `${treeRel}/${originDir.name}`,
-      normalizeVoiceOrigin(originDir.name),
-    );
+  for (const originDir of readDirMerged(treeRoots)) {
+    if (!originDir.isDirectory) continue;
+    const origin = normalizeVoiceOrigin(originDir.name);
+    if (allowed && !allowed.has(origin)) continue;
+    walk(originDir.paths, `${treeRel}/${originDir.name}`, origin);
   }
 };
 

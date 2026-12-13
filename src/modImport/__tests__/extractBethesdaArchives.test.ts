@@ -66,6 +66,42 @@ describe('extractAllBethesdaArchivesInTreeWithManifest', () => {
   });
 });
 
+describe('folders an archive spells in another case', () => {
+  it('extracts into the folder that is already there and records the path on disk', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'extract-manifest-case-'));
+    tempArtifacts.push(root);
+
+    const loose = path.join(root, 'Sound', 'Voice', 'Mod.esp', 'NpcA');
+    fs.mkdirSync(loose, { recursive: true });
+    fs.writeFileSync(path.join(loose, '00000001_1.fuz'), 'loose');
+    const ba2 = writeBa2([
+      { name: 'sound\\voice\\mod.esp\\npca\\00000002_1.fuz', data: Buffer.from('two') },
+      { name: 'Sound\\Voice\\Mod.esp\\NPCA\\00000003_1.fuz', data: Buffer.from('three') },
+      { name: 'SCRIPTS\\a.pex', data: Buffer.from('a') },
+      { name: 'scripts\\b.pex', data: Buffer.from('b') },
+    ]);
+    fs.writeFileSync(path.join(root, 'Mod - Main.ba2'), ba2);
+
+    const { files } = extractAllBethesdaArchivesInTreeWithManifest(root);
+
+    // One voice folder, one scripts folder — as the same archive unpacks on Windows.
+    expect(fs.readdirSync(root).sort()).toEqual(['SCRIPTS', 'Sound']);
+    expect(fs.readdirSync(path.join(root, 'Sound', 'Voice', 'Mod.esp'))).toEqual(['NpcA']);
+    expect(fs.readdirSync(loose).sort()).toEqual([
+      '00000001_1.fuz',
+      '00000002_1.fuz',
+      '00000003_1.fuz',
+    ]);
+    expect(fs.readdirSync(path.join(root, 'SCRIPTS')).sort()).toEqual(['a.pex', 'b.pex']);
+    expect(files['Sound/Voice/Mod.esp/NpcA/00000002_1.fuz']).toEqual({
+      sourceArchiveRelativePath: 'Mod - Main.ba2',
+      entryPath: 'sound/voice/mod.esp/npca/00000002_1.fuz',
+      packing: 'ba2',
+    });
+    expect(files['SCRIPTS/b.pex']?.entryPath).toBe('scripts/b.pex');
+  });
+});
+
 describe('voice archives in several languages', () => {
   const take = 'sound/voice/dub.esm/npcfmoara/0004487f.wem';
   const LANGUAGES = ['de', 'en', 'es', 'fr', 'ja'];

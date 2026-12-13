@@ -17,6 +17,7 @@ import {
   resolveModImportLocalizeDir,
 } from '../../../modStorage/paths';
 import { pluginSiblingRelPath } from '../../../modImport/packages';
+import { createAnyCaseWriter, findPathAnyCase } from '../../../utils/anyCasePath';
 import type { GameId } from '../../../types';
 import { exportPatchedFontFiles } from './exportFontPatch';
 import type { ZipPackEntry } from '../../../web/export/exportTypes';
@@ -140,9 +141,9 @@ const collectInterfaceLocalizeAssets = (
 
   for (const { relPath, absPath } of walkInterfaceFiles(ifaceRoot)) {
     const archivePath = pluginSiblingRelPath(packageDir, modPath, `Interface/${relPath}`);
-    const baselinePath = path.join(packageDir, 'Interface', relPath.replace(/\//g, path.sep));
+    const baselinePath = findPathAnyCase(packageDir, `Interface/${relPath}`);
     const data = fs.readFileSync(absPath);
-    if (fs.existsSync(baselinePath) && fs.readFileSync(baselinePath).equals(data)) continue;
+    if (baselinePath && fs.readFileSync(baselinePath).equals(data)) continue;
     entries.push({ name: archivePath.replace(/\\/g, '/'), data });
   }
 
@@ -167,8 +168,10 @@ export const applyInterfaceLocalizeAssets = (
   if (!fs.existsSync(ifaceRoot)) return 0;
 
   let written = 0;
+  // The package's own spelling of each folder, so the file it replaces is replaced.
+  const destOf = createAnyCaseWriter(packageDir);
   for (const { relPath, absPath } of walkInterfaceFiles(ifaceRoot)) {
-    const dest = path.join(packageDir, 'Interface', relPath.replace(/\//g, path.sep));
+    const dest = destOf(`Interface/${relPath}`);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.copyFileSync(absPath, dest);
     written++;

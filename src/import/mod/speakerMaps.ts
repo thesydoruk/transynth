@@ -1,8 +1,7 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import type { EspStringRow } from '../../formats/esp';
 import { logImport } from '../../logging/loggers';
-import { findDirAnyCase } from '../../voice/discoverVoiceFiles';
+import { findDirsAnyCase, readDirMerged } from '../../utils/anyCasePath';
 import { loadInfoWemIndex, lookupWemTakeLine } from '../../voice/infoWemIds';
 
 const buildNpcNameMap = (
@@ -85,29 +84,13 @@ const buildVoiceFolderMap = (espPath: string): Map<string, string> => {
   const map = new Map<string, string>();
   const modDir = path.dirname(espPath);
   const pluginName = path.basename(espPath);
-  const voiceRoot = findDirAnyCase(modDir, `Sound/Voice/${pluginName}`);
+  // Every spelling of the tree and of each voice folder: the game reads them as one.
+  const voiceRoots = findDirsAnyCase(modDir, `Sound/Voice/${pluginName}`);
 
-  if (!voiceRoot) return map;
-
-  let dirs: fs.Dirent[];
-  try {
-    dirs = fs.readdirSync(voiceRoot, { withFileTypes: true });
-  } catch {
-    return map;
-  }
-
-  for (const dir of dirs) {
-    if (!dir.isDirectory()) continue;
-
-    let files: string[];
-    try {
-      files = fs.readdirSync(path.join(voiceRoot, dir.name));
-    } catch {
-      continue;
-    }
-
-    for (const file of files) {
-      const match = file.match(/^([0-9A-Fa-f]{8})_\d+\.(fuz|wav|xwm)$/i);
+  for (const dir of readDirMerged(voiceRoots)) {
+    if (!dir.isDirectory) continue;
+    for (const file of readDirMerged(dir.paths)) {
+      const match = file.name.match(/^([0-9A-Fa-f]{8})_\d+\.(fuz|wav|xwm)$/i);
       if (!match) continue;
       // Strip the 2-char load-order prefix → lower 6 hex digits as key
       const lower6 = match[1].substring(2).toUpperCase();
@@ -117,7 +100,7 @@ const buildVoiceFolderMap = (espPath: string): Map<string, string> => {
     }
   }
 
-  logImport.debug(`Voice folder map: ${map.size} entries from ${voiceRoot}`);
+  logImport.debug(`Voice folder map: ${map.size} entries from ${voiceRoots.join(', ')}`);
   return map;
 };
 
@@ -136,26 +119,13 @@ type TakeFoldersByLine = Map<string, Map<number, Set<string>>>;
 const buildWemTakeFolders = (espPath: string): TakeFoldersByLine => {
   const map: TakeFoldersByLine = new Map();
   const pluginName = path.basename(espPath);
-  const voiceRoot = findDirAnyCase(path.dirname(espPath), `Sound/Voice/${pluginName}`);
-  if (!voiceRoot) return map;
+  const voiceRoots = findDirsAnyCase(path.dirname(espPath), `Sound/Voice/${pluginName}`);
 
   let index: ReturnType<typeof loadInfoWemIndex> | null = null;
-  let dirs: fs.Dirent[];
-  try {
-    dirs = fs.readdirSync(voiceRoot, { withFileTypes: true });
-  } catch {
-    return map;
-  }
-  for (const dir of dirs) {
-    if (!dir.isDirectory()) continue;
-    let files: string[];
-    try {
-      files = fs.readdirSync(path.join(voiceRoot, dir.name));
-    } catch {
-      continue;
-    }
-    for (const file of files) {
-      const match = /^([0-9A-Fa-f]{8})\.wem$/i.exec(file);
+  for (const dir of readDirMerged(voiceRoots)) {
+    if (!dir.isDirectory) continue;
+    for (const file of readDirMerged(dir.paths)) {
+      const match = /^([0-9A-Fa-f]{8})\.wem$/i.exec(file.name);
       if (!match) continue;
       index ??= loadInfoWemIndex(espPath);
       const line = lookupWemTakeLine(index, pluginName, match[1]!);
@@ -168,7 +138,7 @@ const buildWemTakeFolders = (espPath: string): TakeFoldersByLine => {
     }
   }
 
-  logImport.debug(`WEM take folders: ${map.size} line(s) from ${voiceRoot}`);
+  logImport.debug(`WEM take folders: ${map.size} line(s) from ${voiceRoots.join(', ')}`);
   return map;
 };
 

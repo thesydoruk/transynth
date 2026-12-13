@@ -4,6 +4,7 @@ import { Ba2Reader, foreignVoiceArchives } from '../formats/ba2';
 import { isBa2GnrArchive, readBa2ArchiveType } from '../formats/ba2/readBa2ArchiveType';
 import { BsaReader } from '../formats/bsa';
 import { log } from '../logger';
+import { createAnyCaseWriter } from '../utils/anyCasePath';
 import { ensureDir } from '../utils/file';
 import type { ModImportArchiveRecord, ModImportFileProvenance } from './archiveManifest';
 
@@ -11,10 +12,6 @@ const normalizeEntryPath = (entryPath: string): string => entryPath.replace(/\\/
 
 const relativeFromRoot = (extractRoot: string, absPath: string): string =>
   normalizeEntryPath(path.relative(extractRoot, absPath));
-
-/** Map an archive-internal path to a safe on-disk path under `outDir`. */
-const archiveEntryPathToDisk = (outDir: string, entryName: string): string =>
-  path.join(outDir, ...entryName.split(/[/\\]/).filter(Boolean));
 
 const listBa2ArchiveEntries = (archivePath: string): string[] => {
   const reader = new Ba2Reader(archivePath);
@@ -25,38 +22,56 @@ const listBa2ArchiveEntries = (archivePath: string): string[] => {
   }
 };
 
-/** Extract a GNRL BA2 archive into `outDir`, preserving internal paths. */
-const extractBa2ToDir = (archivePath: string, outDir: string): void => {
+/**
+ * Extract a GNRL BA2 archive into `outDir`, preserving internal paths.
+ *
+ * A folder that is already there under another spelling is reused: archives
+ * name `sound\voice` where the loose files beside them say `Sound/Voice`, and
+ * one archive can use both. On Windows that is one folder; it has to be here.
+ *
+ * @returns Where each entry went, by its name in the archive.
+ */
+const extractBa2ToDir = (archivePath: string, outDir: string): Map<string, string> => {
+  const written = new Map<string, string>();
   if (!isBa2GnrArchive(archivePath)) {
     log.warn(`Skipping non-GNRL BA2: ${path.basename(archivePath)}`);
-    return;
+    return written;
   }
 
+  const destOf = createAnyCaseWriter(outDir);
   const reader = new Ba2Reader(archivePath);
   try {
     for (const entry of reader.listEntries()) {
-      const dest = archiveEntryPathToDisk(outDir, entry.name);
+      const dest = destOf(entry.name);
       ensureDir(path.dirname(dest));
       fs.writeFileSync(dest, reader.extractEntry(entry));
+      written.set(entry.name, dest);
     }
   } finally {
     reader.close();
   }
+  return written;
 };
 
-/** Extract a BSA archive into `outDir`, preserving internal paths. */
-const extractBsaToDir = (archivePath: string, outDir: string): void => {
+/** Extract a BSA archive into `outDir`, preserving internal paths — see {@link extractBa2ToDir}. */
+const extractBsaToDir = (archivePath: string, outDir: string): Map<string, string> => {
+  const written = new Map<string, string>();
+  const destOf = createAnyCaseWriter(outDir);
   const reader = new BsaReader(archivePath);
   for (const entry of reader.list()) {
-    const dest = archiveEntryPathToDisk(outDir, entry.name);
+    const dest = destOf(entry.name);
     ensureDir(path.dirname(dest));
     fs.writeFileSync(dest, reader.extractEntry(entry));
+    written.set(entry.name, dest);
   }
+  return written;
 };
 
 export type BethesdaExtractWithManifestResult = {
   archive: ModImportArchiveRecord;
   fileProvenance: ModImportFileProvenance[];
+  /** Where each entry was written, by its name in the archive. */
+  written: Map<string, string>;
 };
 
 /**
@@ -87,11 +102,12 @@ const extractBethesdaArchiveInPlaceWithManifest = (
           ba2Type,
         },
         fileProvenance: [],
+        written: new Map(),
       };
     }
 
     const entries = listBa2ArchiveEntries(archivePath);
-    extractBa2ToDir(archivePath, outDir);
+    const written = extractBa2ToDir(archivePath, outDir);
     fs.unlinkSync(archivePath);
     log.debug(`Extracted and removed ${fileName}`);
 
@@ -111,6 +127,7 @@ const extractBethesdaArchiveInPlaceWithManifest = (
         ba2Type,
       },
       fileProvenance,
+      written,
     };
   }
 
@@ -118,7 +135,7 @@ const extractBethesdaArchiveInPlaceWithManifest = (
     const reader = new BsaReader(archivePath);
     const entries = reader.list().map((entry) => entry.name);
     const bsaVersion = reader.version;
-    extractBsaToDir(archivePath, outDir);
+    const written = extractBsaToDir(archivePath, outDir);
     fs.unlinkSync(archivePath);
     log.debug(`Extracted and removed ${fileName}`);
 
@@ -138,6 +155,7 @@ const extractBethesdaArchiveInPlaceWithManifest = (
         bsaVersion,
       },
       fileProvenance,
+      written,
     };
   }
 
@@ -217,12 +235,15 @@ export const extractAllBethesdaArchivesInTreeWithManifest = (
     const result = extractBethesdaArchiveInPlaceWithManifest(archivePath, root);
     if (!result) continue;
     archiveRecords.push(result.archive);
+    const writtenByEntry = new Map(
+      [...result.written].map(([name, dest]) => [normalizeEntryPath(name), dest]),
+    );
     for (const provenance of result.fileProvenance) {
-      const looseRelativePath = relativeFromRoot(
-        root,
-        path.join(path.dirname(archivePath), provenance.entryPath),
-      );
-      files[looseRelativePath] = provenance;
+      // The path as it is on disk: a folder may have been reused under another spelling.
+      const dest =
+        writtenByEntry.get(provenance.entryPath) ??
+        path.join(path.dirname(archivePath), provenance.entryPath);
+      files[relativeFromRoot(root, dest)] = provenance;
     }
   }
 

@@ -10,6 +10,7 @@
  */
 import fs from 'fs';
 import path from 'path';
+import { findDirsAnyCase, findInChildDirsAnyCase } from '../../utils/anyCasePath';
 import { mcmLocaleFromPath } from './mcmTranslations';
 
 const MCM_TXT_EXT = '.txt';
@@ -83,29 +84,20 @@ export const resolveMcmModPrefix = (modDir: string, espPath: string): string => 
       ? (mcmFileStemFromPath(fileName) ?? path.basename(espPath, ext))
       : path.basename(espPath, ext);
   const pluginName = fileName.toLowerCase();
-  const configRoot = path.join(modDir, 'MCM', 'Config');
+  for (const configPath of findInChildDirsAnyCase(modDir, 'MCM/Config', 'config.json')) {
+    try {
+      const config = JSON.parse(fs.readFileSync(configPath, 'utf8')) as McmConfigJson;
+      if (!config.modName) continue;
 
-  if (fs.existsSync(configRoot)) {
-    for (const entry of fs.readdirSync(configRoot, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-
-      const configPath = path.join(configRoot, entry.name, 'config.json');
-      if (!fs.existsSync(configPath)) continue;
-
-      try {
-        const config = JSON.parse(fs.readFileSync(configPath, 'utf8')) as McmConfigJson;
-        if (!config.modName) continue;
-
-        const requirements = config.pluginRequirements ?? [];
-        if (
-          requirements.length === 0 ||
-          requirements.some((req) => req.toLowerCase() === pluginName)
-        ) {
-          return config.modName;
-        }
-      } catch {
-        // Ignore invalid config.json files.
+      const requirements = config.pluginRequirements ?? [];
+      if (
+        requirements.length === 0 ||
+        requirements.some((req) => req.toLowerCase() === pluginName)
+      ) {
+        return config.modName;
       }
+    } catch {
+      // Ignore invalid config.json files.
     }
   }
 
@@ -208,18 +200,8 @@ export const resolveModDirectoryFromPath = (filePath: string): string => {
 };
 
 /** Collect MCM/Config subfolder Translation directories (not always under Interface). */
-const collectMcmConfigTranslationDirs = (modDir: string): string[] => {
-  const configRoot = path.join(modDir, 'MCM', 'Config');
-  if (!fs.existsSync(configRoot)) return [];
-
-  const dirs: string[] = [];
-  for (const entry of fs.readdirSync(configRoot, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const transDir = path.join(configRoot, entry.name, 'Translation');
-    if (fs.existsSync(transDir)) dirs.push(transDir);
-  }
-  return dirs;
-};
+const collectMcmConfigTranslationDirs = (modDir: string): string[] =>
+  findInChildDirsAnyCase(modDir, 'MCM/Config', 'Translation');
 
 /** All directories that may contain MCM Helper translation txt files. */
 export const listMcmTranslationDirs = (modDir: string): string[] => {
@@ -262,15 +244,8 @@ export const findFirstMcmTranslationFile = (modDir: string): string | null => {
  */
 export const resolveMcmTranslationPrefixes = (modDir: string, modPrefix: string): string[] => {
   const prefixes = new Set<string>([modPrefix]);
-  const configRoot = path.join(modDir, 'MCM', 'Config');
-
-  if (fs.existsSync(configRoot)) {
-    for (const entry of fs.readdirSync(configRoot, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      const transDir = path.join(configRoot, entry.name, 'Translation');
-      if (!fs.existsSync(transDir)) continue;
-      collectPrefixesFromDir(transDir, prefixes);
-    }
+  for (const transDir of collectMcmConfigTranslationDirs(modDir)) {
+    collectPrefixesFromDir(transDir, prefixes);
   }
 
   for (const dir of findMcmTranslationDirs(modDir)) {
@@ -300,16 +275,11 @@ const collectPrefixesFromDir = (dir: string, prefixes: Set<string>): void => {
 const findMcmTranslationDirs = (modDir: string): string[] => {
   const dirs = new Set<string>();
 
-  const addIfExists = (dir: string) => {
-    if (fs.existsSync(dir)) dirs.add(dir);
-  };
-
-  addIfExists(path.join(modDir, 'Interface', 'Translations'));
-  addIfExists(path.join(modDir, 'Interface', 'Translation'));
-  addIfExists(path.join(modDir, 'interface', 'Translations'));
-  addIfExists(path.join(modDir, 'interface', 'Translation'));
-  addIfExists(path.join(modDir, 'Data', 'Interface', 'Translations'));
-  addIfExists(path.join(modDir, 'Data', 'Interface', 'Translation'));
+  for (const rel of ['Interface/Translations', 'Interface/Translation']) {
+    for (const base of ['', 'Data/']) {
+      for (const dir of findDirsAnyCase(modDir, base + rel)) dirs.add(dir);
+    }
+  }
 
   const walk = (currentDir: string, depth: number) => {
     if (depth > 6) return;

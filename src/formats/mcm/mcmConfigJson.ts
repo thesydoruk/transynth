@@ -8,6 +8,7 @@
  */
 import fs from 'fs';
 import path from 'path';
+import { findInChildDirsAnyCase } from '../../utils/anyCasePath';
 import type { McmKeyMeta } from './mcmContext';
 
 type McmContentItem = {
@@ -173,19 +174,8 @@ export const extractMcmKeyMetaFromConfigJson = (config: unknown): Map<string, Mc
   extractMcmConfig(config).meta;
 
 /** List config.json files under MCM/Config subfolders in a mod directory. */
-export const findMcmConfigJsonFiles = (modDir: string): string[] => {
-  const configRoot = path.join(modDir, 'MCM', 'Config');
-  if (!fs.existsSync(configRoot)) return [];
-
-  const files: string[] = [];
-  for (const entry of fs.readdirSync(configRoot, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const configPath = path.join(configRoot, entry.name, 'config.json');
-    if (fs.existsSync(configPath)) files.push(configPath);
-  }
-
-  return files.sort();
-};
+export const findMcmConfigJsonFiles = (modDir: string): string[] =>
+  findInChildDirsAnyCase(modDir, 'MCM/Config', 'config.json').sort();
 
 /** True when a config.json belongs to the mod's MCM prefix list. */
 export const mcmConfigJsonMatchesMod = (configPath: string, modPrefixes: string[]): boolean => {

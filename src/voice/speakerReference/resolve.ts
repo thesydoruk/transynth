@@ -1,10 +1,10 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import type { Tx } from '../../db';
 import { log } from '../../logger';
 import { ensureDir } from '../../utils/file';
 import { decodeAudioToReferenceWav } from '../ffmpegAudio';
-import { findDirAnyCase, resolveVoiceRootRel, type VoiceFileEntry } from '../discoverVoiceFiles';
+import { findPathAnyCase } from '../../utils/anyCasePath';
+import { resolveVoiceRootRel, type VoiceFileEntry } from '../discoverVoiceFiles';
 import {
   loadVoiceSpeakerRef,
   voiceSpeakerRefMatches,
@@ -144,9 +144,6 @@ export const resolveSpeakerReferenceForSpeaker = async (
   const { db, modId, speakerKey } = input;
   const isEligible = input.isEligible ?? anyVoiceReferenceEligible;
   const voiceRootRel = resolveVoiceRootRel(input.pluginRelPath);
-  const voiceRootAbs =
-    findDirAnyCase(input.packageDir, voiceRootRel) ??
-    path.join(input.packageDir, ...voiceRootRel.split('/'));
   const speakerCacheDir = speakerReferenceCacheRoot(modId);
   const dirs: CacheDirs = {
     speaker: speakerCacheDir,
@@ -155,8 +152,11 @@ export const resolveSpeakerReferenceForSpeaker = async (
   };
   ensureDir(dirs.work);
 
-  const manualPath = path.join(voiceRootAbs, speakerKey, MANUAL_REFERENCE_NAME);
-  if (fs.existsSync(manualPath)) {
+  const manualPath = findPathAnyCase(
+    input.packageDir,
+    `${voiceRootRel}/${speakerKey}/${MANUAL_REFERENCE_NAME}`,
+  );
+  if (manualPath) {
     return resolveManualReference(speakerKey, manualPath, dirs);
   }
 
