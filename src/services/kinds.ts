@@ -19,6 +19,7 @@ export const SERVICE_KINDS = [
   'vc',
   'voice-design',
   'voice-fx',
+  'voice-fit',
 ] as const;
 export type ServiceKind = (typeof SERVICE_KINDS)[number];
 
@@ -36,6 +37,7 @@ export const SERVICE_LABELS: Record<ServiceKind, string> = {
   vc: 'Voice conversion',
   'voice-design': 'Voice design',
   'voice-fx': 'Voice effect',
+  'voice-fit': 'Effect matching',
 };
 
 /** One reachable server of one kind. `managed` rows are written by a controller, not by hand. */

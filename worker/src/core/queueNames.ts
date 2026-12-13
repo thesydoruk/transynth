@@ -15,6 +15,7 @@ const ASR_QUEUE_NAME = QUEUE_NAME_BY_ID.asr;
 const SEPARATE_QUEUE_NAME = QUEUE_NAME_BY_ID.separate;
 const VC_QUEUE_NAME = QUEUE_NAME_BY_ID.vc;
 const DESIGN_QUEUE_NAME = QUEUE_NAME_BY_ID.design;
+const FIT_QUEUE_NAME = QUEUE_NAME_BY_ID.fit;
 
 /** Dedicated queues first so unfinished-job lookups prefer the post-migration copy. */
 export const ALL_QUEUE_NAMES = [
@@ -24,6 +25,7 @@ export const ALL_QUEUE_NAMES = [
   SEPARATE_QUEUE_NAME,
   VC_QUEUE_NAME,
   DESIGN_QUEUE_NAME,
+  FIT_QUEUE_NAME,
   JOBS_QUEUE_NAME,
 ] as const;
 

@@ -17,6 +17,7 @@ const SERVICE_KINDS: ServiceKind[] = [
   'vc',
   'voice-design',
   'voice-fx',
+  'voice-fit',
 ];
 
 type ServiceRowDraft = {

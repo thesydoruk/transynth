@@ -121,6 +121,7 @@ export class ServiceRegistry {
       vc: this.endpoints('vc'),
       'voice-design': this.endpoints('voice-design'),
       'voice-fx': this.endpoints('voice-fx'),
+      'voice-fit': this.endpoints('voice-fit'),
     };
   }
 

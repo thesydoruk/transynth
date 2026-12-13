@@ -28,7 +28,7 @@ hosts:
     ssh: valerii@192.168.50.140
     gpus:
       - { index: 0, name: RTX 5090, vramMb: 32607 }
-    allow: [llm, embed, tts, asr, separate, tools, vc, voice-design]
+    allow: [llm, embed, tts, asr, separate, tools, vc, voice-design, voice-fit]
 
   # The pipeline host itself: no GPU in the fleet (its services stay configured by env),
   # only the CPU-side bethesda-tools. The controller runs here and reaches the host over
@@ -170,8 +170,7 @@ services:
   # take. No job declares it as demand (a voice job calls it only for speakers that have an
   # effect, the analysis waits for it itself), so `keep: true` holds it up, as with
   # bethesda-tools. `compose.dir` is a clone of that repository; `release` deploys its tag.
-  # Matching an effect to original takes (`POST /v1/match-effect`, not called by Transynth
-  # yet) takes a quarter of the cores and about 5 GB for five minutes.
+  # Matching an effect to original takes is the `voice-fit` entry below, not this one.
   - name: voice-fx
     kinds: [voice-fx]
     host: pipeline
@@ -184,3 +183,29 @@ services:
     maxParallel: 8
     priority: 1
     startTimeoutSec: 120
+
+  # Effect matching (`voice-match-effect` jobs) is the same voice-fx program started apart
+  # on the card: `compose.fit.yml` of that repository, service `fit`, its own port. A fit
+  # holds about 3.5 GB while it runs and two run at once (VOICE_FX_FIT_PARALLEL; give the
+  # worker JOB_CONCURRENCY_FIT the same number). That has no room beside Fish Speech, and a
+  # fit squeezed in next to it fails, so the service is declared with its VRAM: the jobs
+  # wait on their own queue (`fit`), the scheduler starts this service once the voice jobs
+  # are done and Fish Speech has left, and Fish Speech again once the fits are done.
+  # Two entries that share one checkout (this one beside a `voice-fx` on the same host,
+  # both loading `compose.fit.yml`, which gives them one image) keep `release` on one of
+  # them only: the tag is recorded per checkout.
+  - name: voice-fit
+    kinds: [voice-fit]
+    host: gaming-pc
+    gpu: 0
+    compose:
+      dir: /home/valerii/Source/voice-fx
+      files: [compose.yml, compose.fit.yml]
+      services: [fit]
+    release: v0.7.3
+    url: http://192.168.50.140:8099
+    maxParallel: 2
+    vramMb: 7000
+    priority: 2
+    idleUnloadSec: 20
+    startTimeoutSec: 900

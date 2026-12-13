@@ -1,10 +1,11 @@
 /**
  * Match one speaker's effect to the speaker's original takes (`voice-match-effect`).
  *
- * voice-fx does the work on its own processor (minutes per speaker, one fit at a
- * time, the rest wait in its queue); this job sends the takes and follows the
- * fit. It is CPU work on a service the fleet keeps up, so it sits on the `cpu`
- * queue like the effort analysis. `done`/`total` are the fit's iterations.
+ * voice-fx does the work (about half a minute per speaker on a video card, a few
+ * fits at once, the rest wait in its queue); this job sends the takes and follows
+ * the fit. The fit has no room on the card beside Fish Speech, so the job sits on
+ * the `fit` queue and asks for the `voice-fit` service: the fleet brings it up
+ * when the card is free. `done`/`total` are the fit's iterations.
  */
 import { log } from '../../../../src/logger';
 import { isDependencyUnavailableError } from '../../../../src/pipeline/errors';

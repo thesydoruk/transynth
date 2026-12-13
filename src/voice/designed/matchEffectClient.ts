@@ -4,10 +4,14 @@
  * robot, a radio set, a helmet).
  *
  * A fit is a job on the service: the request answers 202 with an id at once,
- * the fit runs for minutes (about 5 on the 5090 host's processor for 4 + 4
- * takes), one at a time, and is read back with `GET /v1/match-effect/{id}`.
+ * the fit runs for about half a minute on a video card (five minutes on a
+ * processor), a few at a time, and is read back with `GET /v1/match-effect/{id}`.
  * Jobs live in the service's memory, so the whole fit is followed on the one
  * host it was sent to, holding one of the pool's places for that host.
+ *
+ * Fits go to the `voice-fit` service kind, not to `voice-fx`: the same program,
+ * started apart so that the fleet can give it the card when Fish Speech is not
+ * on it. Effects and measurements stay with `voice-fx`, which never leaves.
  */
 import { withHealthyDependency } from '../../pipeline/waitForHealthy';
 import { servicePool } from '../../services/pools';
@@ -161,8 +165,8 @@ export const matchVoiceFx = async (input: {
   signal?: AbortSignal;
   onProgress?: (progress: MatchEffectProgress) => void;
 }): Promise<MatchEffectResult> => {
-  return withHealthyDependency('voice-fx', () =>
-    servicePool('voice-fx').run((host) =>
+  return withHealthyDependency('voice-fit', () =>
+    servicePool('voice-fit').run((host) =>
       matchOnHost(host, { ...input, options: input.options ?? {} }),
     ),
   );

@@ -13,7 +13,16 @@
 import type { ServiceKind } from '../../../src/services/kinds';
 import { JOB_KINDS, type JobKind } from '../types';
 
-export const JOB_QUEUE_IDS = ['cpu', 'llm', 'tts', 'asr', 'separate', 'vc', 'design'] as const;
+export const JOB_QUEUE_IDS = [
+  'cpu',
+  'llm',
+  'tts',
+  'asr',
+  'separate',
+  'vc',
+  'design',
+  'fit',
+] as const;
 export type JobQueueId = (typeof JOB_QUEUE_IDS)[number];
 
 /** BullMQ queue names; the first three predate the resource split and keep their names. */
@@ -25,6 +34,7 @@ export const QUEUE_NAME_BY_ID: Record<JobQueueId, string> = {
   separate: 'transynth-separate',
   vc: 'transynth-vc',
   design: 'transynth-voice-design',
+  fit: 'transynth-voice-fit',
 };
 
 export type JobKindSpec = {
@@ -54,9 +64,10 @@ export const JOB_KIND_SPECS: Record<JobKind, JobKindSpec> = {
   // file per request: the clean voice every synthesis path clones from.
   'voice-separate': { queue: 'separate', needs: ['separate', 'asr'] },
   'voice-design': { queue: 'design', needs: ['voice-design'] },
-  // Sends takes to voice-fx and follows its fit for minutes: the service does the work on
-  // its own processor and keeps its own queue, the job only waits (like `voice-effort`).
-  'voice-match-effect': { queue: 'cpu', needs: [] },
+  // The fit runs on the card and has no room there beside Fish Speech, so it is a service
+  // of its own (`voice-fit`, the matching half of voice-fx) with its own queue: the fleet
+  // sees the waiting fits apart from the voice jobs and lets the two take turns.
+  'voice-match-effect': { queue: 'fit', needs: ['voice-fit'] },
   'tm-apply': { queue: 'cpu', needs: [] },
   'apply-imported': { queue: 'cpu', needs: [] },
   'mod-import': { queue: 'cpu', needs: [] },
