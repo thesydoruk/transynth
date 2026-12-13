@@ -20,7 +20,7 @@ import { localizeVoicePackage } from './localizeVoicePackage';
 import { canSynthesizeVoiceLine, prepareVoiceTtsText } from '../../../voice/prepareVoiceTtsText';
 import { voiceSpeakerKey } from '../../../voice/speakerReference';
 import type { VoiceTakeFormat } from '../../../voice/takeFormat';
-import { takeOnDisk } from '../../../voice/takeSidecars';
+import { listTakesOnDisk } from '../../../voice/takesOnDisk';
 import {
   loadVoiceSynthesisVersionMap,
   lookupVoiceSynthesisVersion,
@@ -62,6 +62,10 @@ export const countCreationEngineVoiceWork = async (
       tgtLang,
       takes,
     });
+    // One listing per folder, not a disk call per take (`takesOnDisk`).
+    const onDisk = await listTakesOnDisk(
+      work.items.map(({ entry }) => toDiskPath(pkg.localizeDir, takes.localizedRelPath(entry))),
+    );
 
     for (const { entry, row, referenceSource } of work.items) {
       if (
@@ -109,7 +113,7 @@ export const countCreationEngineVoiceWork = async (
           entry.originPlugin,
         ),
         payloadVersion: voiceTtsPayloadVersionFromPrepared(prepared, tgtLang),
-        fileExists: takeOnDisk(takeDest, takes.sidecarExtensions),
+        fileExists: onDisk.has(takeDest, takes.sidecarExtensions),
       });
       if (!due) continue;
       total += 1;

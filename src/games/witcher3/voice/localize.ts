@@ -11,6 +11,7 @@ import { modImportLocalizeDir } from '../../../modStorage';
 import { ttsPipelineConcurrency } from '../../../tts/ttsRequestPool';
 import { runPoolOverAsyncIterable } from '../../../utils/concurrency';
 import { ensureDir } from '../../../utils/file';
+import { listTakesOnDisk, type TakesOnDisk } from '../../../voice/takesOnDisk';
 import { emitVoiceLive } from '../../../voice/voiceLiveEvents';
 import {
   loadVoiceSynthesisVersionMap,
@@ -38,15 +39,18 @@ type DueCheck = {
   all: boolean;
   /** Set for a `low-similarity` job. */
   resynth?: VoiceResynthContext;
+  /** The takes on disk, listed once for all the lines (`takesOnDisk`). */
+  onDisk: TakesOnDisk;
 };
+
+const takeWavPath = (line: W3VoiceLine, localizeDir: string): string =>
+  path.join(localizeDir, w3LocalizedTakePaths(line.container, line.id).wav);
 
 /** Would the job synthesize this line? */
 const isLineDue = (line: W3VoiceLine, check: DueCheck): boolean => {
   const prepared = prepareW3VoiceText(line);
   if (prepared.action !== 'synthesize') return false;
   const lineKey = String(line.id);
-  // The `.wav` is the take; its game blocks are derived from it (see `takes.ts`).
-  const wav = w3LocalizedTakePaths(line.container, line.id).wav;
   return voiceTakeNeedsWork({
     force: check.all,
     resynth: check.resynth,
@@ -60,7 +64,8 @@ const isLineDue = (line: W3VoiceLine, check: DueCheck): boolean => {
       W3_VOICE_VARIANT,
     ),
     payloadVersion: voiceTtsPayloadVersionFromPrepared(prepared, check.tgtLang),
-    fileExists: fs.existsSync(path.join(check.localizeDir, wav)),
+    // The `.wav` is the take; its game blocks are derived from it (see `takes.ts`).
+    fileExists: check.onDisk.has(takeWavPath(line, check.localizeDir), []),
   });
 };
 
@@ -88,7 +93,8 @@ const loadDueLines = async (
       ...(request.onlyKeys ? { onlyKeys: request.onlyKeys } : {}),
     })
   ).filter((line) => !request.speakerKey || line.speakerKey === request.speakerKey);
-  const check = { localizeDir, tgtLang: request.tgtLang, storedVersions, all, resynth };
+  const onDisk = await listTakesOnDisk(lines.map((line) => takeWavPath(line, localizeDir)));
+  const check = { localizeDir, tgtLang: request.tgtLang, storedVersions, all, resynth, onDisk };
   return {
     lines: lines.filter((line) => isLineDue(line, check)),
     localizeDir,

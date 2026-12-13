@@ -179,9 +179,9 @@ const reuseSynthesizedVoiceUnsafe = async (
 
     const donorLines: ReuseVoiceSourceLine[] = [];
     for (const line of source.lines) {
+      // `hasLocalized` is the snapshot's listing of this very path, a moment old.
       if (!line.hasLocalized) continue;
       const localizedAbsPath = path.join(source.localizeDir, line.destRelPath);
-      if (!fs.existsSync(localizedAbsPath)) continue;
       donorLines.push({
         speakerKey: line.speakerKey,
         originPlugin: line.originPlugin,

@@ -13,7 +13,7 @@ import { designedVoiceStamp, loadActiveDesignedVoices } from './designed/activeD
 import { prepareVoiceTtsText } from './prepareVoiceTtsText';
 import type { ReuseVoiceDestLine, ReuseVoiceLineKey } from './reuseSynthesizedVoiceMatch';
 import { voiceTakesOf } from './takeFormat';
-import { takeOnDisk } from './takeSidecars';
+import { listTakesOnDisk } from './takesOnDisk';
 import {
   loadVoiceSimilarityMap,
   loadVoiceSynthesisVersionMap,
@@ -106,6 +106,10 @@ export const loadVoiceReuseSnapshot = async (
     targetLang: lang,
     speakerKey: speakerFilter?.trim() || undefined,
   });
+  // One listing per folder, not a disk call per take (`takesOnDisk`).
+  const onDisk = await listTakesOnDisk(
+    takes.map((take) => path.join(localizeDir, take.destRelPath)),
+  );
 
   const lines: VoiceReuseSnapshotLine[] = takes.map((take) => ({
     speakerKey: take.speakerKey,
@@ -127,7 +131,7 @@ export const loadVoiceReuseSnapshot = async (
     sourceAbsPath: take.entry.absolutePath,
     sourceRelPath: take.entry.relPath,
     destRelPath: take.destRelPath,
-    hasLocalized: takeOnDisk(path.join(localizeDir, take.destRelPath), sidecarExtensions),
+    hasLocalized: onDisk.has(path.join(localizeDir, take.destRelPath), sidecarExtensions),
     ttsTextVersion: lookupVoiceSynthesisVersion(
       storedVersions,
       take.speakerKey,

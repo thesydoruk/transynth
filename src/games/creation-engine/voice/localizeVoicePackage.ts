@@ -24,7 +24,7 @@ import {
   type PrepareVoiceTtsTextResult,
 } from '../../../voice/prepareVoiceTtsText';
 import { FUZ_TAKES, type VoiceTakeFormat } from '../../../voice/takeFormat';
-import { takeOnDisk } from '../../../voice/takeSidecars';
+import { listTakesOnDisk } from '../../../voice/takesOnDisk';
 import { loadTakeSpeakerSexResolver } from '../../../voice/takeSpeakerSex';
 import {
   loadVoiceSynthesisVersionMap,
@@ -121,6 +121,11 @@ export const localizeVoicePackage = async (
   const voiceRootRel = work.voiceRootRel;
   const speakerFilter = options.speakerKey?.trim() || '';
   const speakerRefCache = new Map<string, SpeakerRefCacheEntry>();
+  // What is on disk as the job starts: one listing per folder, not a disk call
+  // per take (`takesOnDisk`). A take is looked at once, before the job writes it.
+  const onDisk = await listTakesOnDisk(
+    work.items.map(({ entry }) => toDiskPath(pkg.localizeDir, takes.localizedRelPath(entry))),
+  );
 
   // Short lines keep the original clip first and may append a speaker default.
   if (!options.dryRun) {
@@ -185,7 +190,7 @@ export const localizeVoicePackage = async (
         entry.originPlugin,
       ),
       payloadVersion: voiceTtsPayloadVersionFromPrepared(prepared, tgtLang),
-      fileExists: takeOnDisk(takeDest, takes.sidecarExtensions),
+      fileExists: onDisk.has(takeDest, takes.sidecarExtensions),
     });
     if (!due) return null;
 
